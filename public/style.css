@@ -5,3 +5,15 @@
 .day-31{background-position:center 0%}.day-1{background-position:center 33.333333%}.day-2{background-position:center 66.666667%}.day-3{background-position:center 100%}
 @media(max-width:600px){.daily-art{height:132px}}
 @media(prefers-reduced-motion:reduce){.daily-art{transition:none}}
+
+/* The illustration reaches the viewport edges; the brand sits on the artwork. */
+body{overflow-x:clip}
+main{padding-top:0}
+.calendar{position:relative;width:100vw;margin-inline:calc((100% - 100vw)/2);border:0;border-radius:0;background:#fff}
+.calendar .daily-art{height:clamp(180px,23vw,300px)}
+.header-overlay{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:min(932px,calc(100% - 40px));display:flex;justify-content:space-between;align-items:start;gap:14px;z-index:1}
+.header-overlay .brand{background:#ffffffeb;padding:10px 14px;border:1px solid #ffffffb3;border-radius:13px;box-shadow:0 3px 20px #173a3017;font-size:1.55rem;backdrop-filter:blur(7px)}
+.header-overlay #header-actions{padding-top:3px;flex-shrink:0}
+.header-overlay .btn,.header-overlay .family-pill{box-shadow:0 2px 15px #173a3015;background:#fffffff2}
+.calendar .date-tabs{max-width:932px;margin-inline:auto;border-top:0}
+@media(max-width:600px){.header-overlay{top:12px;width:calc(100% - 26px);gap:10px}.header-overlay .brand{font-size:1.28rem;padding:8px 10px;gap:7px}.header-overlay .brand img{width:29px;height:29px}.header-overlay #header-actions{gap:6px;max-width:55%}.header-overlay .family-pill{font-size:.73rem;max-width:125px;padding:8px}.header-overlay .btn.small{font-size:.7rem;padding:8px}.calendar .daily-art{height:180px}.calendar .date-tabs{max-width:none}}

@@ -6,7 +6,7 @@ Menús individuales de cuatro familias para una estancia rural del 31 de diciemb
 
 ## Pantallas
 
-Cabecera con una ilustración distinta para cada día, sin presentación inicial. Pestañas de fecha y de desayuno, comida y cena. Cada familia escribe directamente lo que quiere en los campos del menú y lo guarda. No hay propuestas, votaciones ni confirmaciones.
+Cabecera a sangre, con la marca Hondo Menú sobre una ilustración distinta para cada día, sin presentación inicial. Pestañas de fecha y de desayuno, comida y cena. Cada familia parte de un menú inicial ya escrito, modifica directamente lo que quiera y guarda su versión. No hay propuestas, votaciones ni confirmaciones.
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Cabecera con una ilustración distinta para cada día, sin presentación inicial
 | 2 de enero | Desayuno del 2 de enero | Comida del 2 de enero | Cena del 2 de enero |
 | 3 de enero | Desayuno de despedida | No corresponde | No corresponde |
 
-Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: un campo libre. Todos admiten notas opcionales. Se pueden escribir varios platos en cada apartado.
+Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: un campo libre. Todos admiten notas opcionales. Se pueden escribir varios platos en cada apartado. Los menús iniciales están definidos en `DEFAULT_MENUS` dentro de `worker/model.js`. Se precargan en familias nuevas y turnos sin editar; las elecciones ya guardadas y los apartados vaciados expresamente se conservan.
 
 ## Acceso de las familias
 
