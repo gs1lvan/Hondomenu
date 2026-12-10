@@ -1,42 +1,51 @@
-import {newGroup,applyAction,InputError} from './model.js';
+import {newGroup,upgradeState,familySnapshot,applyAction,InputError} from './model.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
-async function hash(v){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),b=>b.toString(16).padStart(2,'0')).join('');}
+async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function body(r){if(!r.headers.get('content-type')?.includes('application/json'))throw new InputError('Se esperaba un formulario JSON.',415);const raw=await r.text();if(raw.length>16000)throw new InputError('El formulario es demasiado grande.',413);try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw new InputError('No se pudo leer el formulario.');}}
+const envelope=(row,actor)=>({state:familySnapshot(upgradeState(JSON.parse(row.data)),actor),revision:row.revision,admin:actor.admin,familyId:actor.familyId});
 export async function api(request,env){try{
   if(!env.DB)throw new InputError('La base de datos no está disponible.',503);
   const path=new URL(request.url).pathname,origin=request.headers.get('origin');
   if(request.method!=='GET'&&origin&&origin!==new URL(request.url).origin)throw new InputError('Origen no permitido.',403);
   if(path==='/api/groups'&&request.method==='POST'){
-    const b=await body(request),state=newGroup(b.names),roomId=crypto.randomUUID(),key=secret(),token=secret();
+    const b=await body(request),state=newGroup(b.names),roomId=crypto.randomUUID(),token=secret();
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO hm_rooms (id, join_hash, data, revision) VALUES (?, ?, ?, 0)').bind(roomId,await hash(key),JSON.stringify(state)),
-      env.DB.prepare('INSERT INTO hm_sessions (token_hash, room_id, family_id, is_admin) VALUES (?, ?, ?, 1)').bind(await hash(token),roomId,'f1'),
-    ]);return json({roomId,inviteKey:key,token,admin:true,familyId:'f1',state,revision:0},201);
+      env.DB.prepare('INSERT INTO hm_rooms (id, join_hash, data, revision) VALUES (?, ?, ?, 0)').bind(roomId,await hash(secret()),JSON.stringify(state)),
+      env.DB.prepare('INSERT INTO hm_sessions (token_hash, room_id, family_id, is_admin, access_version) VALUES (?, ?, ?, 1, 2)').bind(await hash(token),roomId,'f1'),
+    ]);return json({roomId,token,...envelope({data:JSON.stringify(state),revision:0},{familyId:'f1',admin:true})},201);
   }
-  const m=path.match(/^\/api\/groups\/([a-f0-9-]{36})(?:\/(join|actions))?$/);
-  if(!m)return json({error:'Ruta no encontrada.'},404);
-  const [,roomId,operation]=m;
-  if(operation==='join'&&request.method==='POST'){
-    const b=await body(request);if(typeof b.key!=='string'||b.key.length!==64)throw new InputError('Revisa el enlace de invitación.');
-    const room=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ? AND join_hash = ?').bind(roomId,await hash(b.key)).first();
-    if(!room)throw new InputError('El enlace de invitación no es válido.',403);
-    if(b.preview===true)return json({families:JSON.parse(room.data).families.map(({id,name})=>({id,name}))});
-    if(!/^f[1-4]$/.test(b.familyId))throw new InputError('Selecciona una familia válida.');
-    const token=secret();await env.DB.prepare('INSERT INTO hm_sessions (token_hash, room_id, family_id, is_admin) VALUES (?, ?, ?, 0)').bind(await hash(token),roomId,b.familyId).run();
-    return json({roomId,token,admin:false,familyId:b.familyId,state:JSON.parse(room.data),revision:room.revision});
-  }
+  const match=path.match(/^\/api\/groups\/([a-f0-9-]{36})(?:\/(join|actions|access))?$/);
+  if(!match)return json({error:'Ruta no encontrada.'},404);
+  const [,roomId,operation]=match;
+  if(operation==='join')throw new InputError('El enlace general ya no da acceso a las familias. Pide tu enlace individual a quien creó el grupo.',410);
   const token=request.headers.get('Authorization')?.replace(/^Bearer /,'');
-  if(!token||!/^[a-f0-9]{64}$/.test(token))throw new InputError('Necesitas un enlace de acceso a este grupo.',401);
-  const actor=await env.DB.prepare('SELECT family_id, is_admin FROM hm_sessions WHERE token_hash = ? AND room_id = ?').bind(await hash(token),roomId).first();
-  if(!actor)throw new InputError('Este acceso ya no es válido. Abre otra vez la invitación.',401);
-  const room=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
-  if(!room)throw new InputError('Grupo no encontrado.',404);
-  if(!operation&&request.method==='GET')return json({state:JSON.parse(room.data),revision:room.revision,admin:!!actor.is_admin,familyId:actor.family_id});
-  if(operation!=='actions'||request.method!=='POST')return json({error:'Método no permitido.'},405);
-  const b=await body(request);if(b.revision!==room.revision)throw new InputError('Otra familia acaba de hacer un cambio. Hemos actualizado el menú; revisa tu propuesta y vuelve a guardar.',409);
-  const state=applyAction(JSON.parse(room.data),b.action??{},{familyId:actor.family_id,admin:!!actor.is_admin});
-  const result=await env.DB.prepare('UPDATE hm_rooms SET data = ?, revision = revision + 1 WHERE id = ? AND revision = ?').bind(JSON.stringify(state),roomId,room.revision).run();
-  if(result.meta.changes!==1)throw new InputError('Otra familia acaba de hacer un cambio. Actualiza e inténtalo otra vez.',409);
-  return json({state,revision:room.revision+1});
-}catch(e){if(e instanceof InputError)return json({error:e.message},e.status);console.error('HondoMenu API:',e.message);return json({error:'No se pudo guardar el cambio. Inténtalo de nuevo.'},500);}}
+  if(!token||!/^[a-f0-9]{64}$/.test(token))throw new InputError('Abre tu enlace individual para entrar en tu familia.',401);
+  const session=await env.DB.prepare('SELECT family_id, is_admin, access_version FROM hm_sessions WHERE token_hash = ? AND room_id = ?').bind(await hash(token),roomId).first();
+  if(!session||session.access_version<2&&!session.is_admin)throw new InputError('Este acceso ha cambiado. Pide tu enlace individual de familia.',401);
+  const actor={familyId:session.family_id,admin:!!session.is_admin};
+  const row=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
+  if(!row)throw new InputError('Grupo no encontrado.',404);
+  if(!operation&&request.method==='GET')return json(envelope(row,actor));
+  if(request.method!=='POST')return json({error:'Método no permitido.'},405);
+  const b=await body(request);
+  if(operation==='access'){
+    if(!actor.admin)throw new InputError('Solo quien creó el grupo puede preparar los accesos.',403);
+    const target=JSON.parse(row.data).families.find(f=>f.id===b.familyId);if(!target)throw new InputError('Familia no encontrada.',404);
+    if(target.id===actor.familyId)throw new InputError('Tu enlace está en «Mi acceso».');
+    const familyToken=secret();
+    await env.DB.prepare('INSERT INTO hm_sessions (token_hash, room_id, family_id, is_admin, access_version) VALUES (?, ?, ?, 0, 2)').bind(await hash(familyToken),roomId,target.id).run();
+    return json({roomId,familyId:target.id,name:target.name,token:familyToken},201);
+  }
+  if(operation!=='actions')return json({error:'Ruta no encontrada.'},404);
+  // Retry only when an independent family/menu changed the room. A change to this
+  // exact family/menu still fails its own expectedVersion check with HTTP 409.
+  let current=row;
+  for(let attempt=0;attempt<4;attempt++){
+    const state=applyAction(upgradeState(JSON.parse(current.data)),b.action,actor);
+    const result=await env.DB.prepare('UPDATE hm_rooms SET data = ?, revision = revision + 1 WHERE id = ? AND revision = ?').bind(JSON.stringify(state),roomId,current.revision).run();
+    if(result.meta.changes===1)return json(envelope({data:JSON.stringify(state),revision:current.revision+1},actor));
+    current=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
+  }
+  throw new InputError('Hay varios cambios a la vez. Tus textos siguen aquí: vuelve a guardar.',409);
+}catch(e){if(e instanceof InputError)return json({error:e.message},e.status);console.error('HondoMenu API:',e.message);return json({error:'No se pudo guardar el menú. Inténtalo otra vez.'},500);}}

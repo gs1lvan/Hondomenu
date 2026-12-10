@@ -1,0 +1,1 @@
+ALTER TABLE hm_sessions ADD COLUMN access_version INTEGER NOT NULL DEFAULT 1;

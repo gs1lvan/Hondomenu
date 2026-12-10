@@ -1,10 +1,12 @@
 # Hondo Menú
 
-Aplicación colaborativa para organizar los menús de cuatro familias en una casa rural. Llegada el 31 de diciembre a las 12:00 y salida el 3 de enero a las 12:00.
+Menús individuales de cuatro familias para una estancia rural del 31 de diciembre a las 12:00 al 3 de enero a las 12:00.
 
-## Experiencia
+[Abre la aplicación](https://hondomenu.berrybook1025.chatgpt.site/). El alojamiento conserva el acceso privado mientras el propietario la prueba.
 
-Cuatro pestañas por fecha, con desayuno, comida y cena dentro de cada día. Los turnos fuera de la estancia aparecen como «No corresponde». Se crean nueve menús vacíos: tres desayunos, tres comidas y tres cenas.
+## Pantallas
+
+Cabecera ilustrada de los cuatro días, sin presentación inicial. Pestañas de fecha y de desayuno, comida y cena. Cada familia escribe directamente lo que quiere en los campos del menú y lo guarda. No hay propuestas, votaciones ni confirmaciones.
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |
@@ -13,26 +15,25 @@ Cuatro pestañas por fecha, con desayuno, comida y cena dentro de cada día. Los
 | 2 de enero | Desayuno del 2 de enero | Comida del 2 de enero | Cena del 2 de enero |
 | 3 de enero | Desayuno de despedida | No corresponde | No corresponde |
 
-- Comidas y cenas con aperitivos, primero, segundo y postre. Los desayunos admiten una lista libre.
-- Cada familia propone, comenta y marca «Nos apetece» una vez por plato.
-- La persona que crea el grupo coordina: elige platos y confirma el menú. Un cambio en un plato elegido vuelve a dejarlo pendiente.
-- Familias con nombre, adultos, niños y preferencias alimentarias editables.
-- Reparto de responsables, raciones, preparación, ingredientes y estado de compra/preparación.
-- Vistas «Por días», «Menú acordado» imprimible y «Lo que nos toca».
-- Invitaciones mediante enlace y selección de familia. El enlace da acceso al grupo; no verifica la identidad personal. Para grupos de confianza.
-- Enlace separado para recuperar la coordinación en otro dispositivo. No se debe compartir como invitación general.
+Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: un campo libre. Todos admiten notas opcionales. Se pueden escribir varios platos en cada apartado.
 
-## Persistencia y colaboración
+## Acceso de las familias
 
-Interfaz HTML/CSS/JavaScript sin dependencias. API en un Cloudflare Worker y datos compartidos en D1 mediante el binding `DB`. Los cambios se consultan cada seis segundos y al volver a la pestaña. Escrituras con control de revisión: si dos familias cambian a la vez, se conserva la primera escritura y se pide revisar la segunda, sin sobrescribirla silenciosamente.
+La persona que crea el grupo rellena su propio menú y genera enlaces individuales para las otras tres familias desde «Accesos». No existe un selector para saltar a otra familia.
 
-Los datos de menús se guardan en la base de datos. El navegador solo recuerda los enlaces y la familia elegida. Los tokens y claves se generan aleatoriamente y se almacenan como hashes en el servidor. No hay credenciales en este repositorio.
+Cada token queda vinculado a una familia en el servidor. La API solo devuelve su perfil y sus menús; rechaza cambiar de familia aunque se manipule la petición. El creador puede gestionar los enlaces, pero su token tampoco permite editar los menús de otras familias. Quien tenga un enlace individual puede acceder a esa familia, por lo que debe compartirse únicamente con sus miembros.
 
-GitHub conserva el código, no los datos de las familias. GitHub Pages por sí solo no ejecuta la API ni mantiene los datos compartidos. El alojamiento configurado está en `.openai/hosting.json`; su audiencia determina quién puede abrirlo. Cada grupo exige, además, su enlace de acceso.
+«Mi acceso» permite guardar el enlace personal para usarlo en otro dispositivo. Los tokens se almacenan como hashes en el servidor. El navegador recuerda el acceso; los menús se guardan en la base de datos compartida.
 
-## Desarrollo y comprobaciones
+Las estadísticas de coincidencias quedan para una fase posterior. Cada familia decide su menú de forma independiente.
 
-Se requiere Node.js 24. No hay paquetes que instalar.
+## Actualización desde la primera versión
+
+Se conserva el acceso del creador y se cierran los antiguos enlaces generales e invitados. El creador debe generar los nuevos enlaces individuales. Los textos anteriores se recuperan como elecciones de la familia que los había escrito. Los datos originales se conservan en almacenamiento para recuperación, pero no se incluyen en las respuestas privadas de cada familia.
+
+## Desarrollo
+
+Node.js 24, sin dependencias de paquetes.
 
 ```sh
 npm test
@@ -41,17 +42,10 @@ npm run validate
 npm run dev
 ```
 
-La previsualización usa SQLite local en `.data/preview.sqlite`, excluido de Git. No contiene ni modifica datos de producción. `scripts/sqlite-adapter.mjs` implementa el contrato D1 para pruebas y desarrollo; producción utiliza D1.
+Interfaz HTML/CSS/JavaScript. API en Cloudflare Worker y datos en D1 (`DB`). La previsualización usa SQLite en `.data/preview.sqlite`, excluido de Git. La ilustración de la cabecera se guarda en `public/dias-ilustrados.webp` y se incluye en el Worker al construirlo.
 
-`scripts/build.mjs` reúne la interfaz, el modelo y la API en `dist/server/index.js` y copia el manifiesto y las migraciones a `dist/`. Las migraciones SQL de `drizzle/` se aplican antes del despliegue. No se crea el esquema al atender peticiones.
+Las escrituras comprueban la versión del menú concreto. Familias distintas pueden guardar a la vez; dos dispositivos que cambien el mismo menú reciben un aviso para revisar antes de sobrescribir. Los borradores de texto se conservan al cambiar de pestaña dentro de la sesión, y se avisa al salir si quedan cambios sin guardar.
 
-## Estructura
+`scripts/build.mjs` genera el Worker en `dist/server/index.js` y copia el manifiesto y las migraciones. Las migraciones de `drizzle/` se aplican antes del despliegue. GitHub guarda el código; GitHub Pages por sí solo no ejecuta la API.
 
-- `public/`: interfaz, estilos e icono.
-- `worker/model.js`: calendario y reglas de colaboración.
-- `worker/api.js`: grupos, sesiones y guardado transaccional.
-- `drizzle/`: migraciones de esquema.
-- `tests/`: pruebas de calendario, permisos, preferencias y concurrencia.
-- `scripts/`: construcción, validación y previsualización.
-
-Los menús arrancan vacíos: los platos los deciden las familias.
+Las pruebas cubren calendario, guardado privado, suplantación de familia, concurrencia, conservación de textos y cierre de accesos antiguos. GitHub Actions ejecuta estas comprobaciones en cada cambio.
