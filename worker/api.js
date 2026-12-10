@@ -1,14 +1,41 @@
 import {newGroup,upgradeState,familySnapshot,applyAction,InputError} from './model.js';
+import {normalizeFamilyUsername,familyLoginConfig,verifyFamilyPassword,useConfiguredNames} from './auth.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function body(r){if(!r.headers.get('content-type')?.includes('application/json'))throw new InputError('Se esperaba un formulario JSON.',415);const raw=await r.text();if(raw.length>16000)throw new InputError('El formulario es demasiado grande.',413);try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw new InputError('No se pudo leer el formulario.');}}
-const envelope=(row,actor)=>({state:familySnapshot(upgradeState(JSON.parse(row.data)),actor),revision:row.revision,admin:actor.admin,familyId:actor.familyId});
+const envelope=(row,actor,config=null)=>({state:familySnapshot(useConfiguredNames(upgradeState(JSON.parse(row.data)),config),actor),revision:row.revision,admin:actor.admin,familyId:actor.familyId});
 async function handleApi(request,env){try{
   if(!env.DB)throw new InputError('La base de datos no está disponible.',503);
-  const path=new URL(request.url).pathname,origin=request.headers.get('origin');
+  const path=new URL(request.url).pathname,origin=request.headers.get('origin'),config=familyLoginConfig(env);
   if(request.method!=='GET'&&origin&&origin!==new URL(request.url).origin&&origin!=='https://gs1lvan.github.io')throw new InputError('Origen no permitido.',403);
+  if(path==='/api/login'&&request.method==='POST'){
+    if(!config)throw new InputError('Los accesos de las familias aún no están preparados.',503);
+    const b=await body(request);
+    if(typeof b.username!=='string'||b.username.length>120||typeof b.password!=='string')throw new InputError('Familia o contraseña incorrecta.',401);
+    const account=config.users.find(u=>normalizeFamilyUsername(u.username)===normalizeFamilyUsername(b.username));
+    if(!await verifyFamilyPassword(b.password,account))throw new InputError('Familia o contraseña incorrecta.',401);
+    let row=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(config.roomId).first();
+    if(!row)throw new InputError('El menú de las familias no está disponible.',503);
+    for(let attempt=0;attempt<4;attempt++){
+      const state=JSON.parse(row.data),renamed=useConfiguredNames(structuredClone(state),config);
+      if(JSON.stringify(renamed)===JSON.stringify(state))break;
+      const result=await env.DB.prepare('UPDATE hm_rooms SET data = ?, revision = revision + 1 WHERE id = ? AND revision = ?').bind(JSON.stringify(renamed),config.roomId,row.revision).run();
+      if(result.meta.changes===1){row={data:JSON.stringify(renamed),revision:row.revision+1};break;}
+      row=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(config.roomId).first();
+    }
+    const token=secret(),actor={familyId:account.familyId,admin:false};
+    await env.DB.prepare('INSERT INTO hm_sessions (token_hash, room_id, family_id, is_admin, access_version) VALUES (?, ?, ?, 0, 3)').bind(await hash(token),config.roomId,account.familyId).run();
+    return json({roomId:config.roomId,token,...envelope(row,actor,config)});
+  }
+  if(path==='/api/logout'&&request.method==='POST'){
+    const token=request.headers.get('Authorization')?.replace(/^Bearer /,'');
+    if(!token||!/^[a-f0-9]{64}$/.test(token))throw new InputError('La sesión ya está cerrada.',401);
+    await env.DB.prepare('DELETE FROM hm_sessions WHERE token_hash = ?').bind(await hash(token)).run();
+    return json({ok:true});
+  }
   if(path==='/api/groups'&&request.method==='POST'){
+    if(config)throw new InputError('Las cuatro familias ya están preparadas. Entra con tu usuario y contraseña.',410);
     const b=await body(request),state=newGroup(b.names),roomId=crypto.randomUUID(),token=secret();
     await env.DB.batch([
       env.DB.prepare('INSERT INTO hm_rooms (id, join_hash, data, revision) VALUES (?, ?, ?, 0)').bind(roomId,await hash(secret()),JSON.stringify(state)),
@@ -20,16 +47,17 @@ async function handleApi(request,env){try{
   const [,roomId,operation]=match;
   if(operation==='join')throw new InputError('El enlace general ya no da acceso a las familias. Pide tu enlace individual a quien creó el grupo.',410);
   const token=request.headers.get('Authorization')?.replace(/^Bearer /,'');
-  if(!token||!/^[a-f0-9]{64}$/.test(token))throw new InputError('Abre tu enlace individual para entrar en tu familia.',401);
+  if(!token||!/^[a-f0-9]{64}$/.test(token))throw new InputError('Entra con el usuario y la contraseña de tu familia.',401);
   const session=await env.DB.prepare('SELECT family_id, is_admin, access_version FROM hm_sessions WHERE token_hash = ? AND room_id = ?').bind(await hash(token),roomId).first();
-  if(!session||session.access_version<2&&!session.is_admin)throw new InputError('Este acceso ha cambiado. Pide tu enlace individual de familia.',401);
+  if(!session||session.access_version<2&&!session.is_admin||config&&(roomId!==config.roomId||session.access_version!==3||!config.users.some(u=>u.familyId===session.family_id)))throw new InputError('Entra con el usuario y la contraseña de tu familia.',401);
   const actor={familyId:session.family_id,admin:!!session.is_admin};
   const row=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
   if(!row)throw new InputError('Grupo no encontrado.',404);
-  if(!operation&&request.method==='GET')return json(envelope(row,actor));
+  if(!operation&&request.method==='GET')return json(envelope(row,actor,config));
   if(request.method!=='POST')return json({error:'Método no permitido.'},405);
   const b=await body(request);
   if(operation==='access'){
+    if(config)throw new InputError('Cada familia entra con su usuario y contraseña.',403);
     if(!actor.admin)throw new InputError('Solo quien creó el grupo puede preparar los accesos.',403);
     const target=JSON.parse(row.data).families.find(f=>f.id===b.familyId);if(!target)throw new InputError('Familia no encontrada.',404);
     if(target.id===actor.familyId)throw new InputError('Tu enlace está en «Mi acceso».');
@@ -42,9 +70,10 @@ async function handleApi(request,env){try{
   // exact family/menu still fails its own expectedVersion check with HTTP 409.
   let current=row;
   for(let attempt=0;attempt<4;attempt++){
-    const state=applyAction(upgradeState(JSON.parse(current.data)),b.action,actor);
+    const action=config&&b.action?.type==='family'?{...b.action,name:config.users.find(u=>u.familyId===actor.familyId).name}:b.action;
+    const state=applyAction(upgradeState(JSON.parse(current.data)),action,actor);
     const result=await env.DB.prepare('UPDATE hm_rooms SET data = ?, revision = revision + 1 WHERE id = ? AND revision = ?').bind(JSON.stringify(state),roomId,current.revision).run();
-    if(result.meta.changes===1)return json(envelope({data:JSON.stringify(state),revision:current.revision+1},actor));
+    if(result.meta.changes===1)return json(envelope({data:JSON.stringify(state),revision:current.revision+1},actor,config));
     current=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
   }
   throw new InputError('Hay varios cambios a la vez. Tus textos siguen aquí: vuelve a guardar.',409);
