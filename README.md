@@ -6,7 +6,7 @@ Menús individuales de cuatro familias para una estancia rural del 31 de diciemb
 
 ## Pantallas
 
-Cabecera a sangre, con la marca Hondo Menú sobre una ilustración distinta para cada día, sin presentación inicial. Pestañas de fecha y de desayuno, comida y cena. Cada familia parte de un menú inicial ya escrito, modifica directamente lo que quiera y guarda su versión. No hay propuestas, votaciones ni confirmaciones.
+Cabecera a sangre, sin logotipo sobre la imagen y con una ilustración distinta para cada día, sin presentación inicial. Cada escena conserva su proporción original de 4:1, también en móvil. Los controles de familia y accesos aparecen bajo la cabecera. Pestañas de fecha y de desayuno, comida y cena. Cada familia parte de un menú inicial ya escrito, modifica directamente lo que quiera y guarda su versión. No hay propuestas, votaciones ni confirmaciones.
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |
