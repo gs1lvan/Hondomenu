@@ -1,0 +1,1 @@
+CREATE TABLE hm_sessions (token_hash TEXT PRIMARY KEY, room_id TEXT NOT NULL REFERENCES hm_rooms(id) ON DELETE CASCADE, family_id TEXT NOT NULL, is_admin INTEGER NOT NULL DEFAULT 0);
