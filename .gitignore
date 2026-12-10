@@ -3,3 +3,5 @@ dist/
 .env
 *.tar.gz
 site.tar.gz
+
+pages-dist/

@@ -4,10 +4,10 @@ const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toSt
 async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function body(r){if(!r.headers.get('content-type')?.includes('application/json'))throw new InputError('Se esperaba un formulario JSON.',415);const raw=await r.text();if(raw.length>16000)throw new InputError('El formulario es demasiado grande.',413);try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw new InputError('No se pudo leer el formulario.');}}
 const envelope=(row,actor)=>({state:familySnapshot(upgradeState(JSON.parse(row.data)),actor),revision:row.revision,admin:actor.admin,familyId:actor.familyId});
-export async function api(request,env){try{
+async function handleApi(request,env){try{
   if(!env.DB)throw new InputError('La base de datos no está disponible.',503);
   const path=new URL(request.url).pathname,origin=request.headers.get('origin');
-  if(request.method!=='GET'&&origin&&origin!==new URL(request.url).origin)throw new InputError('Origen no permitido.',403);
+  if(request.method!=='GET'&&origin&&origin!==new URL(request.url).origin&&origin!=='https://gs1lvan.github.io')throw new InputError('Origen no permitido.',403);
   if(path==='/api/groups'&&request.method==='POST'){
     const b=await body(request),state=newGroup(b.names),roomId=crypto.randomUUID(),token=secret();
     await env.DB.batch([
@@ -49,3 +49,18 @@ export async function api(request,env){try{
   }
   throw new InputError('Hay varios cambios a la vez. Tus textos siguen aquí: vuelve a guardar.',409);
 }catch(e){if(e instanceof InputError)return json({error:e.message},e.status);console.error('HondoMenu API:',e.message);return json({error:'No se pudo guardar el menú. Inténtalo otra vez.'},500);}}
+
+// Pages serves the UI; the API keeps authenticating each family with its token.
+export async function api(request,env){
+  const origin=request.headers.get('origin');
+  const allowed=!origin||origin===new URL(request.url).origin||origin==='https://gs1lvan.github.io';
+  if(!allowed)return json({error:'Origen no permitido.'},403);
+  if(request.method==='OPTIONS'){
+    if(!origin)return new Response(null,{status:204});
+    return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600','Vary':'Origin'}});
+  }
+  const response=await handleApi(request,env);
+  if(!origin)return response;
+  const headers=new Headers(response.headers);headers.set('Access-Control-Allow-Origin',origin);headers.set('Vary','Origin');
+  return new Response(response.body,{status:response.status,headers});
+}

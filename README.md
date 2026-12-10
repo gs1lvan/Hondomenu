@@ -2,11 +2,11 @@
 
 Menús individuales de cuatro familias para una estancia rural del 31 de diciembre a las 12:00 al 3 de enero a las 12:00.
 
-[Abre la aplicación](https://hondomenu.berrybook1025.chatgpt.site/). El alojamiento conserva el acceso privado mientras el propietario la prueba.
+[Abre la aplicación en GitHub Pages](https://gs1lvan.github.io/Hondomenu/). La interfaz es pública; cada menú requiere el enlace individual de su familia. La API y la base de datos siguen en el alojamiento del Worker.
 
 ## Pantallas
 
-Cabecera ilustrada de los cuatro días, sin presentación inicial. Pestañas de fecha y de desayuno, comida y cena. Cada familia escribe directamente lo que quiere en los campos del menú y lo guarda. No hay propuestas, votaciones ni confirmaciones.
+Cabecera con una ilustración distinta para cada día, sin presentación inicial. Pestañas de fecha y de desayuno, comida y cena. Cada familia escribe directamente lo que quiere en los campos del menú y lo guarda. No hay propuestas, votaciones ni confirmaciones.
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |
@@ -42,10 +42,18 @@ npm run validate
 npm run dev
 ```
 
-Interfaz HTML/CSS/JavaScript. API en Cloudflare Worker y datos en D1 (`DB`). La previsualización usa SQLite en `.data/preview.sqlite`, excluido de Git. La ilustración de la cabecera se guarda en `public/dias-ilustrados.webp` y se incluye en el Worker al construirlo.
+Interfaz HTML/CSS/JavaScript. API en Cloudflare Worker y datos en D1 (`DB`). La previsualización usa SQLite en `.data/preview.sqlite`, excluido de Git. Las cuatro escenas de cabecera se guardan en `public/dias-cabeceras.webp`; el día seleccionado determina qué escena se muestra. Se incluyen tanto en el Worker como en la publicación de Pages.
 
 Las escrituras comprueban la versión del menú concreto. Familias distintas pueden guardar a la vez; dos dispositivos que cambien el mismo menú reciben un aviso para revisar antes de sobrescribir. Los borradores de texto se conservan al cambiar de pestaña dentro de la sesión, y se avisa al salir si quedan cambios sin guardar.
 
 `scripts/build.mjs` genera el Worker en `dist/server/index.js` y copia el manifiesto y las migraciones. Las migraciones de `drizzle/` se aplican antes del despliegue. GitHub guarda el código; GitHub Pages por sí solo no ejecuta la API.
 
 Las pruebas cubren calendario, guardado privado, suplantación de familia, concurrencia, conservación de textos y cierre de accesos antiguos. GitHub Actions ejecuta estas comprobaciones en cada cambio.
+
+## Publicación en GitHub Pages
+
+`npm run build:pages` genera `pages-dist/` con rutas relativas, aptas para `/Hondomenu/`. El flujo `.github/workflows/pages.yml` comprueba y publica automáticamente al actualizar `main`.
+
+El frontend de Pages llama a la API del Worker mediante `public/config.js`, generado con el origen de la API. El Worker permite CORS exclusivamente desde el origen del frontend y exige el mismo token individual en cada petición. No se incluyen claves de familias en los archivos publicados.
+
+Si ya creaste un grupo en la dirección anterior, «Mi acceso» proporciona un enlace a Pages que conserva ese acceso.
