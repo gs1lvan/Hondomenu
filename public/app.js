@@ -96,8 +96,8 @@ document.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shift
 document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-do]');if(!target||target.disabled)return;const d=target.dataset;
   if(d.do==='close')return closeModal();
-  if(d.do==='statistics'){if(busy)return;view='statistics';render();try{await loadStatistics();}catch(e){if(e.status===401){forgetSession();render();}toast(e.message);}return;}
-  if(d.do==='menu'){view='menu';return render();}
+  if(d.do==='statistics'){if(busy)return;view='statistics';render();window.scrollTo(0,0);try{await loadStatistics();window.scrollTo(0,0);}catch(e){if(e.status===401){forgetSession();render();}toast(e.message);}return;}
+  if(d.do==='menu'){view='menu';render();window.scrollTo(0,0);return;}
   if(d.do==='add-dish')return editDish(target,'add');
   if(d.do==='toggle-dish')return editDish(target,'toggle');
   if(d.do==='delete-dish')return editDish(target,'delete');
