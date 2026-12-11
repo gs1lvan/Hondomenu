@@ -1,10 +1,12 @@
-import {DAYS,COURSES} from './model.js';
+import {DAYS,COURSES,coursesForMeal,itemsFromText} from './model.js';
 import {API_BASE} from './config.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const typeNames={breakfast:'Desayuno',lunch:'Comida',dinner:'Cena'},icons={breakfast:'☕',lunch:'☀',dinner:'☾'};
 const storage='hondomenu-login-v1',modal=$('#modal'),app=$('#app');
 let access=null,state=null,revision=-1,day='31',mealType='lunch',busy=false,online=true,toastTimer,profileVersion=0;
 const drafts=new Map();
+let view='menu',statistics=null,statisticsRevision=-1;
+
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6500);}
 function saveAccess(){try{localStorage.setItem(storage,JSON.stringify(access));}catch{toast('No se pudo recordar la sesión. Podrás volver a entrar con tu palabra de acceso.');}}
 async function request(path,body,token=access?.token){
@@ -13,7 +15,7 @@ async function request(path,body,token=access?.token){
   if(!response.ok){const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;throw e;}return data;
 }
 function accept(data){if(data.revision>=revision){state=data.state;revision=data.revision;access.admin=!!data.admin;access.familyId=data.familyId;}online=true;}
-async function refresh(renderChanges=true){if(!access?.token||busy||document.hidden)return;try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
+async function refresh(renderChanges=true){if(!access?.token||busy||document.hidden)return;if(view==='statistics'){try{await loadStatistics(renderChanges);}catch{online=false;sync();}return;}try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
 const button=(label,action,classes='btn',attrs='')=>`<button type="button" class="${classes}" data-do="${action}" ${attrs}>${label}</button>`;
 const errorNode='<p id="form-error" class="form-error" role="alert"></p>';
 function headerDescription(){return {'31':'Nochevieja: uvas y una mesa festiva en la casa rural','1':'Año Nuevo: una comida en familia al amanecer','2':'2 de enero: cazuela, pan y un día tranquilo en el campo','3':'3 de enero: café y desayuno antes de despedirnos'}[day];}
@@ -24,27 +26,86 @@ function render(){
   app.setAttribute('aria-busy','false');
   if(!state){app.innerHTML=`${illustratedHeader()}<section class="entry-card"><h1>Entrar en mi familia</h1><p>Escribe la palabra de acceso de tu familia.</p><form id="login-form"><label class="field"><span>Palabra de acceso</span><input name="word" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256" required placeholder="Vuestra palabra"></label>${errorNode}<button class="btn wide" type="submit">Entrar</button></form></section>`;return;}
 
+  if(view==='statistics'){renderStatistics();return;}
   const currentDay=DAYS.find(d=>d.id===day);
   if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
-  app.innerHTML=`${illustratedHeader()}<div class="family-strip"><h1>¿Qué queremos comer?</h1></div><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${mealForm(state.meals.find(m=>m.id===`${day}-${mealType}`))}<div class="bottom-bar"><span id="sync-text"></span>${button('Salir','logout','text-btn')}${button('Mi familia','profile','text-btn')}</div>`;
+  app.innerHTML=`${illustratedHeader()}<div class="family-strip"><h1>¿Qué queremos comer?</h1></div><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${mealForm(state.meals.find(m=>m.id===`${day}-${mealType}`))}<div class="bottom-bar"><span id="sync-text"></span>${button('Salir','logout','text-btn')}${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn')}</div>`;
+  sync();fitDishInputs();
+}
+function dishList(course,items){return `<div class="field dish-course" data-course="${course}"><span class="course-label" id="course-${course}">${COURSES[course]}</span><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row ${item.excluded?'excluded':''}" data-item="${item.id}"><button type="button" class="dish-toggle" data-do="toggle-dish" aria-pressed="${item.excluded}" aria-label="${item.excluded?'Recuperar':'Tachar'} plato: ${esc(item.text)}">${item.excluded?'✓':''}</button><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="Escribid un plato…">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul><button type="button" class="add-dish" data-do="add-dish">+ Añadir plato</button></div></div>`;}
+function mealForm(meal){
+  const draft=drafts.get(meal.id),fields=draft?.fields??meal.fields,items=draft?.items??meal.items,courses=coursesForMeal(meal);
+  const filled=courses.some(course=>(items?.[course]??[]).some(item=>item.text.trim()));
+  return `<section class="menu-card"><div class="menu-heading"><div><p class="date-label">${DAYS.find(d=>d.id===meal.day).label}</p><h2>${esc(meal.name)}</h2></div><span class="save-state ${draft?.dirty?'unsaved':''}" id="save-state">${draft?.dirty?'Sin guardar':meal.version===0?'':filled?'Guardado':'Guardado sin platos'}</span></div><form id="meal-form" data-meal="${meal.id}"><div class="course-grid ${meal.type==='breakfast'?'breakfast-grid':''}">${courses.map(course=>dishList(course,items?.[course]??itemsFromText(fields[course]??'',course))).join('')}</div><p class="list-hint">Tacha un plato para descartarlo o pulsa × para borrarlo.</p><label class="field notes-field"><span>Algún detalle más <small>Opcional</small></span><textarea name="notes" maxlength="2000" rows="2" placeholder="Alternativas, ingredientes que preferís evitar…">${esc(fields.notes)}</textarea></label><div class="save-row"><p id="meal-message" role="status">${draft?.dirty?'Tus cambios están pendientes de guardar.':'Podéis modificar este menú y guardar vuestra versión.'}</p><button class="btn" type="submit">${draft?.dirty?'Guardar cambios':`Guardar ${meal.type==='breakfast'?'desayuno':meal.type==='lunch'?'comida':'cena'}`}</button></div><p id="form-error" class="form-error" role="alert"></p></form></section>`;
+}
+function fitDishInputs(){document.querySelectorAll('.dish-text').forEach(input=>{input.style.height='auto';input.style.height=`${input.scrollHeight}px`;});}
+async function loadStatistics(renderChanges=true){
+  const data=await request(`/api/groups/${access.roomId}/statistics`);
+  if(data.revision<statisticsRevision)return;
+  const changed=JSON.stringify(statistics)!==JSON.stringify(data.statistics);statistics=data.statistics;statisticsRevision=data.revision;online=true;
+  if(view==='statistics'&&renderChanges&&(changed||!$('#statistics-table')))render();else sync();
+}
+function statsDish(item,course,familyId,meal){
+  const attrs=`data-family="${familyId}" data-course="${course}" data-item="${item.id}"`;
+  return `<li class="stats-dish ${item.excluded?'excluded':''}"><div class="stats-dish-name"><span class="${item.matchingFamilies>1?'coincidence':''}">${esc(item.text)}</span>${item.excluded?'<small>Descartado</small>':''}</div>${item.excluded?'':`<div class="dish-voting"><button type="button" class="vote-btn ${item.voted?'voted':''}" data-do="vote" ${attrs} aria-pressed="${item.voted}" aria-label="${item.voted?'Retirar mi voto a':'Votar'} ${esc(item.text)}">${item.voted?'✓ Me apunto':'Me apunto'}</button><span class="vote-count" title="${esc(item.supporters.join(', '))}">${item.votes} ${item.votes===1?'familia':'familias'}</span></div>`}</li>`;
+}
+function renderStatistics(){
+  const currentDay=DAYS.find(d=>d.id===day);if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
+  const meal=statistics?.meals.find(m=>m.id===`${day}-${mealType}`);
+  const ranking=new Map();
+  if(meal)for(const family of meal.families)for(const course of coursesForMeal(meal))for(const item of family.items[course])if(!item.excluded&&item.votes){const key=course+':'+item.text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();if(!ranking.has(key))ranking.set(key,{...item,course});}
+  const leaders=[...ranking.values()].sort((a,b)=>b.votes-a.votes||a.text.localeCompare(b.text,'es')).slice(0,3);
+  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Estadística</h1><p>Los gustos de cada familia</p></section><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><p class="voting-hint">Apoya los platos que te apetecen. Tu familia puede votar varios y retirar sus votos.</p>${leaders.length?`<div class="popular-dishes"><h3>Más apoyados</h3><ul>${leaders.map(item=>`<li><strong>${esc(item.text)}</strong><span>${item.votes} ${item.votes===1?'familia':'familias'}</span></li>`).join('')}</ul></div>`:''}<table class="statistics-table" id="statistics-table"><thead><tr><th scope="col">Familia</th><th scope="col">Su menú</th></tr></thead><tbody>${meal.families.map(family=>`<tr><th scope="row"><span class="family-dot ${family.id}" aria-hidden="true"></span>${esc(family.name)}</th><td>${coursesForMeal(meal).map(course=>family.items[course].length?`<section class="stats-course"><h3>${COURSES[course]}</h3><ul>${family.items[course].map(item=>statsDish(item,course,family.id,meal)).join('')}</ul></section>`:'').join('')||'<p class="empty-dishes">Sin platos</p>'}</td></tr>`).join('')}</tbody></table><p class="stats-legend"><span class="coincidence">Coincidencia</span> Un mismo plato comparte votos entre familias. Cada familia cuenta una vez por plato.</p></section>`}<div class="bottom-bar"><span id="sync-text"></span>${button('Salir','logout','text-btn')}${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn active','aria-current="page"')}</div>`;
   sync();
 }
-function mealForm(meal){
-  const draft=drafts.get(meal.id),fields=draft?.fields??meal.fields,courses=meal.type==='breakfast'?['breakfast']:['aperitivos','primero','segundo','postre'];
-  const filled=courses.filter(key=>fields[key]?.trim()).length;
-  return `<section class="menu-card"><div class="menu-heading"><div><p class="date-label">${DAYS.find(d=>d.id===meal.day).label}</p><h2>${esc(meal.name)}</h2></div><span class="save-state ${draft?.dirty?'unsaved':''}" id="save-state">${draft?.dirty?'Sin guardar':meal.version===0?'':filled?'Guardado':'Guardado sin platos'}</span></div><form id="meal-form" data-meal="${meal.id}"><div class="course-grid ${meal.type==='breakfast'?'breakfast-grid':''}">${courses.map(key=>`<label class="field"><span>${COURSES[key]}</span><textarea name="${key}" maxlength="2000" rows="${meal.type==='breakfast'?5:3}" placeholder="${key==='breakfast'?'Escribid lo que queréis desayunar…':'¿Qué os apetece?'}">${esc(fields[key])}</textarea></label>`).join('')}</div><label class="field notes-field"><span>Algún detalle más <small>Opcional</small></span><textarea name="notes" maxlength="2000" rows="2" placeholder="Alternativas, ingredientes que preferís evitar…">${esc(fields.notes)}</textarea></label><div class="save-row"><p id="meal-message" role="status">${draft?.dirty?'Tus cambios están pendientes de guardar.':'Podéis modificar este menú y guardar vuestra versión.'}</p><button class="btn" type="submit">${draft?.dirty?'Guardar cambios':`Guardar ${meal.type==='breakfast'?'desayuno':meal.type==='lunch'?'comida':'cena'}`}</button></div><p id="form-error" class="form-error" role="alert"></p></form></section>`;
-}
 function sync(){const node=$('#sync-text');if(node)node.textContent=online?'Tu familia · sesión iniciada':'Sin conexión · tus cambios no se han guardado';}
-function capture(form){const meal=state.meals.find(m=>m.id===form.dataset.meal),previous=drafts.get(meal.id);const fields=Object.fromEntries(new FormData(form));drafts.set(meal.id,{fields,baseVersion:previous?.baseVersion??meal.version,dirty:true});const status=$('#save-state');if(status){status.textContent='Sin guardar';status.classList.add('unsaved');}const message=$('#meal-message');if(message)message.textContent='Tus cambios están pendientes de guardar.';}
+function capture(form){
+  const meal=state.meals.find(m=>m.id===form.dataset.meal),previous=drafts.get(meal.id),fields={notes:form.elements.namedItem('notes').value},items={};
+  for(const section of form.querySelectorAll('.dish-course')){
+    const course=section.dataset.course;
+    items[course]=[...section.querySelectorAll('.dish-row')].map(row=>({id:row.dataset.item,text:row.querySelector('.dish-text').value,excluded:row.querySelector('.dish-toggle').getAttribute('aria-pressed')==='true'}));
+    fields[course]=items[course].map(item=>item.text).join('\n');
+  }
+  drafts.set(meal.id,{fields,items,baseVersion:previous?.baseVersion??meal.version,dirty:true});
+  const status=$('#save-state');if(status){status.textContent='Sin guardar';status.classList.add('unsaved');}const message=$('#meal-message');if(message)message.textContent='Tus cambios están pendientes de guardar.';
+}
+function editDish(target,operation){
+  const form=target.closest('#meal-form'),section=target.closest('.dish-course');if(!form||!section)return;
+  capture(form);const draft=drafts.get(form.dataset.meal),course=section.dataset.course,list=draft.items[course],row=target.closest('.dish-row'),index=row?list.findIndex(item=>item.id===row.dataset.item):-1;
+  let focusId;
+  if(operation==='add'){if(list.length>=50){toast('Cada apartado admite hasta 50 platos.');return;}const item={id:crypto.randomUUID(),text:'',excluded:false};list.splice(index<0?list.length:index+1,0,item);focusId=item.id;}
+  if(operation==='toggle'&&index>=0)list[index].excluded=!list[index].excluded;
+  if(operation==='delete'&&index>=0)list.splice(index,1);
+  draft.fields[course]=list.map(item=>item.text).join('\n');render();
+  if(focusId){const input=document.querySelector(`[data-item="${focusId}"] .dish-text`);input?.focus();}
+}
 function showModal(title,content){$('#modal-content').innerHTML=`<div class="modal-head"><h2 id="modal-title">${esc(title)}</h2>${button('×','close','icon-btn','aria-label="Cerrar"')}</div><div class="modal-body">${content}</div>`;if(!modal.open)modal.showModal();}
 function closeModal(){modal.close();}
 function profile(){profileVersion=state.family.version;const f=state.family;showModal('Nuestra familia',`<form id="profile-form"><label class="field"><span>Nombre de la familia</span><input name="name" readonly maxlength="50" value="${esc(f.name)}"></label><div class="field-row"><label class="field"><span>Adultos</span><input type="number" min="0" max="50" name="adults" required value="${f.adults}"></label><label class="field"><span>Niños</span><input type="number" min="0" max="50" name="children" required value="${f.children}"></label></div><label class="field"><span>Alergias, intolerancias o preferencias</span><textarea name="notes" maxlength="1000" rows="3">${esc(f.notes)}</textarea></label>${errorNode}<div class="modal-actions"><button class="btn" type="submit">Guardar familia</button></div></form>`);}
-function forgetSession(){access=null;state=null;revision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
+function forgetSession(){access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
 async function logout(){if(busy)return;busy=true;try{await request('/api/logout',{});}catch{}finally{busy=false;forgetSession();history.replaceState(null,'',location.pathname+location.search);closeModal();render();toast('Sesión cerrada');}}
-document.addEventListener('input',event=>{const form=event.target.closest('#meal-form');if(form)capture(form);});
+document.addEventListener('input',event=>{
+  const form=event.target.closest('#meal-form');if(!form)return;capture(form);
+  if(event.target.matches('.dish-text')&&/[\r\n]/.test(event.target.value)){
+    const course=event.target.closest('.dish-course').dataset.course,draft=drafts.get(form.dataset.meal),list=draft.items[course],index=list.findIndex(item=>item.id===event.target.closest('.dish-row').dataset.item),parts=event.target.value.split(/\r?\n/);
+    if(list.length+parts.length-1>50){toast('Cada apartado admite hasta 50 platos.');return;}
+    list[index].text=parts.shift();list.splice(index+1,0,...parts.map(value=>({id:crypto.randomUUID(),text:value,excluded:false})));draft.fields[course]=list.map(item=>item.text).join('\n');render();
+  }else fitDishInputs();
+});
+document.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.target.matches('.dish-text')){event.preventDefault();editDish(event.target,'add');}});
 document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-do]');if(!target||target.disabled)return;const d=target.dataset;
   if(d.do==='close')return closeModal();
+  if(d.do==='statistics'){if(busy)return;view='statistics';render();try{await loadStatistics();}catch(e){if(e.status===401){forgetSession();render();}toast(e.message);}return;}
+  if(d.do==='menu'){view='menu';return render();}
+  if(d.do==='add-dish')return editDish(target,'add');
+  if(d.do==='toggle-dish')return editDish(target,'toggle');
+  if(d.do==='delete-dish')return editDish(target,'delete');
+  if(d.do==='vote'){
+    if(busy)return;busy=true;target.disabled=true;
+    try{const result=await request(`/api/groups/${access.roomId}/actions`,{action:{type:'voteDish',mealId:`${day}-${mealType}`,targetFamilyId:d.family,course:d.course,itemId:d.item,voted:target.getAttribute('aria-pressed')!=='true'}});accept(result);if(result.revision>=statisticsRevision){statistics=result.statistics;statisticsRevision=result.revision;}render();}
+    catch(e){toast(e.message);if(e.status===409)try{await loadStatistics();}catch{}}finally{busy=false;target.disabled=false;}return;
+  }
   if(d.do==='day'){day=d.day;const available=DAYS.find(d=>d.id===day).meals;if(!available.find(([type,name])=>type===mealType&&name))mealType=available.find(([,name])=>name)[0];return render();}
   if(d.do==='meal'){if(!DAYS.find(d=>d.id===day).meals.some(([type,name])=>type===d.type&&name))return;mealType=d.type;return render();}
   if(d.do==='profile')return profile();
@@ -63,7 +124,7 @@ document.addEventListener('submit',async event=>{
       access={roomId:result.roomId,token:result.token,admin:false,familyId:result.familyId};revision=-1;drafts.clear();accept(result);saveAccess();history.replaceState(null,'',location.pathname+location.search);render();return;
     }
     let action;
-    if(form.id==='meal-form'){capture(form);const draft=drafts.get(form.dataset.meal);action={type:'setMeal',mealId:form.dataset.meal,fields:draft.fields,expectedVersion:draft.baseVersion};}
+    if(form.id==='meal-form'){capture(form);const draft=drafts.get(form.dataset.meal);action={type:'setMeal',mealId:form.dataset.meal,fields:draft.fields,items:draft.items,expectedVersion:draft.baseVersion};}
     if(form.id==='profile-form')action={type:'family',expectedVersion:profileVersion,name:data.get('name'),adults:Number(data.get('adults')),children:Number(data.get('children')),notes:data.get('notes')};
     const result=await request(`/api/groups/${access.roomId}/actions`,{action});accept(result);
     if(form.id==='meal-form'){drafts.delete(form.dataset.meal);render();toast('Vuestro menú está guardado');}

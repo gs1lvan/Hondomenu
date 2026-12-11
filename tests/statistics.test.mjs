@@ -1,0 +1,64 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {api} from '../worker/api.js';
+import {newGroup,upgradeState,applyAction,statisticsSnapshot} from '../worker/model.js';
+import {database} from '../scripts/sqlite-adapter.mjs';
+const actor=id=>({familyId:id,admin:false});
+const item=(id,text,excluded=false)=>({id,text,excluded});
+const edit=(state,familyId,items,extra={})=>applyAction(state,{type:'setMeal',mealId:'31-lunch',expectedVersion:state.preferences[familyId]['31-lunch'].version,fields:{notes:'Nota privada del menú'},items:{aperitivos:items},...extra},actor(familyId));
+const vote=(state,familyId,targetFamilyId,itemId,voted=true)=>applyAction(state,{type:'voteDish',mealId:'31-lunch',course:'aperitivos',targetFamilyId,itemId,voted},actor(familyId));
+const shared=(state,familyId='f1')=>statisticsSnapshot(state,actor(familyId)).meals[0];
+test('Los textos anteriores se convierten en listas sin borrar menús ni rellenar campos vaciados',()=>{
+ const state=newGroup();state.preferences.f1['31-lunch']={fields:{aperitivos:'- Queso\n• Pan',primero:'',segundo:'',postre:'',notes:'Privado'},version:7,defaultsVersion:1};
+ upgradeState(state);const saved=state.preferences.f1['31-lunch'];
+ assert.equal(saved.version,7);assert.equal(saved.fields.aperitivos,'- Queso\n• Pan');assert.deepEqual(saved.items.aperitivos.map(i=>i.text),['Queso','Pan']);assert.deepEqual(saved.items.primero,[]);
+ const once=JSON.stringify(state);upgradeState(state);assert.equal(JSON.stringify(state),once);
+});
+test('Las listas guardan platos tachados y borrados; los campos antiguos permanecen compatibles',()=>{
+ const state=newGroup();edit(state,'f1',[item('a','Queso'),item('b','Pan',true)]);
+ assert.equal(state.preferences.f1['31-lunch'].fields.aperitivos,'Queso\nPan');assert.equal(state.preferences.f1['31-lunch'].items.aperitivos[1].excluded,true);
+ edit(state,'f1',[item('b','Pan',false)]);assert.equal(state.preferences.f1['31-lunch'].fields.aperitivos,'Pan');assert.equal(state.preferences.f1['31-lunch'].items.aperitivos[0].excluded,false);
+ assert.throws(()=>edit(state,'f1',[item('b','Pan')],{expectedVersion:0}),e=>e.status===409);
+});
+test('Cada familia cuenta una vez por plato aunque aparezca en varios menús; se puede votar varios y retirar el voto',()=>{
+ const state=newGroup();edit(state,'f1',[item('a','Queso'),item('b','Pan')]);edit(state,'f2',[item('c','  QUÉSO  ')]);
+ vote(state,'f3','f1','a');vote(state,'f3','f2','c');vote(state,'f3','f1','b');vote(state,'f4','f1','a');
+ const first=shared(state,'f3').families[0].items.aperitivos;
+ assert.equal(first[0].votes,2);assert.equal(first[0].voted,true);assert.equal(first[0].matchingFamilies,2);assert.equal(first[1].votes,1);
+ assert.equal(shared(state).families[1].items.aperitivos[0].votes,2);
+ vote(state,'f3','f2','c',false);assert.equal(shared(state,'f3').families[0].items.aperitivos[0].votes,1);assert.equal(shared(state,'f3').families[0].items.aperitivos[0].voted,false);
+});
+test('Tachar, borrar o renombrar no traslada votos a otro plato y conserva los apoyos de opciones que siguen activas',()=>{
+ const state=newGroup();edit(state,'f1',[item('a','Queso')]);edit(state,'f2',[item('b','Queso')]);vote(state,'f3','f1','a');
+ edit(state,'f1',[item('a','Queso',true)]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,0);assert.equal(shared(state).families[1].items.aperitivos[0].votes,1);assert.throws(()=>vote(state,'f4','f1','a'),e=>e.status===409);
+ edit(state,'f2',[]);assert.equal(Object.keys(state.dishVotes).length,0);
+ edit(state,'f1',[item('a','Queso')]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,0);
+ vote(state,'f3','f1','a');edit(state,'f1',[item('a','Tomate')]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,0);
+});
+test('Estadística comparte platos pero no notas del menú ni datos del perfil',()=>{
+ const state=newGroup();edit(state,'f2',[item('a','Plato compartido')]);state.families[1].notes='Alergia privada';state.families[1].adults=23;
+ const snapshot=JSON.stringify(statisticsSnapshot(state,actor('f1')));
+ assert.ok(snapshot.includes('Plato compartido'));assert.ok(!snapshot.includes('Nota privada'));assert.ok(!snapshot.includes('Alergia privada'));assert.ok(!snapshot.includes('adults'));assert.ok(!snapshot.includes('children'));
+ assert.throws(()=>statisticsSnapshot(state,actor('f9')),e=>e.status===403);
+});
+test('Se rechazan listas inválidas, platos no existentes y votos emitidos como otra familia',()=>{
+ const state=newGroup();
+ for(const items of [[item('a','Queso'),item('a','Pan')],[item('../a','Queso')],[item('a','Pan\nQueso')],Array.from({length:51},(_,i)=>item(`i-${i}`,'Pan'))])assert.throws(()=>edit(state,'f1',items),e=>e.status===400);
+ assert.throws(()=>vote(state,'f1','f2','no-existe'),e=>e.status===409);
+ assert.throws(()=>applyAction(state,{type:'voteDish',familyId:'f2'},actor('f1')),e=>e.status===403);
+});
+async function call(DB,path,body,token){return api(new Request(`https://menu.test${path}`,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})}),{DB});}
+test('Estadística exige sesión, conserva votos simultáneos de dos familias y los devuelve al recargar',async()=>{
+ const DB=database();try{
+ const a=await(await call(DB,'/api/groups',{})).json(),path=`/api/groups/${a.roomId}`;
+ const b=await(await call(DB,`${path}/access`,{familyId:'f2'},a.token)).json();
+ assert.equal((await call(DB,`${path}/statistics`)).status,401);
+ const stats=await(await call(DB,`${path}/statistics`,null,b.token)).json();const dish=stats.statistics.meals[0].families[0].items.aperitivos[0];
+ const action={type:'voteDish',mealId:'31-lunch',course:'aperitivos',targetFamilyId:'f1',itemId:dish.id,voted:true};
+ const responses=await Promise.all([call(DB,`${path}/actions`,{action},a.token),call(DB,`${path}/actions`,{action},b.token)]);assert.deepEqual(responses.map(r=>r.status),[200,200]);
+ for(const token of [a.token,b.token]){const data=await(await call(DB,`${path}/statistics`,null,token)).json();assert.equal(data.statistics.meals[0].families[0].items.aperitivos[0].votes,2);assert.equal(data.statistics.meals[0].families[0].items.aperitivos[0].voted,true);}
+ await call(DB,`${path}/actions`,{action:{...action,voted:false}},b.token);
+ const reloaded=await(await call(DB,`${path}/statistics`,null,b.token)).json();assert.equal(reloaded.statistics.meals[0].families[0].items.aperitivos[0].votes,1);assert.equal(reloaded.statistics.meals[0].families[0].items.aperitivos[0].voted,false);
+ const another=await(await call(DB,'/api/groups',{})).json();assert.equal((await call(DB,`/api/groups/${another.roomId}/statistics`,null,b.token)).status,401);
+ }finally{DB.close();}
+});

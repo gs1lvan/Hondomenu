@@ -1,9 +1,9 @@
-import {newGroup,upgradeState,familySnapshot,applyAction,InputError} from './model.js';
+import {newGroup,upgradeState,familySnapshot,statisticsSnapshot,applyAction,InputError} from './model.js';
 import {normalizeFamilyUsername,familyLoginConfig,verifyFamilyPassword,findFamilyByWord,useConfiguredNames} from './auth.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');}
-async function body(r){if(!r.headers.get('content-type')?.includes('application/json'))throw new InputError('Se esperaba un formulario JSON.',415);const raw=await r.text();if(raw.length>16000)throw new InputError('El formulario es demasiado grande.',413);try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw new InputError('No se pudo leer el formulario.');}}
+async function body(r){if(!r.headers.get('content-type')?.includes('application/json'))throw new InputError('Se esperaba un formulario JSON.',415);const raw=await r.text();if(raw.length>40000)throw new InputError('El formulario es demasiado grande.',413);try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw new InputError('No se pudo leer el formulario.');}}
 const envelope=(row,actor,config=null)=>({state:familySnapshot(useConfiguredNames(upgradeState(JSON.parse(row.data)),config),actor),revision:row.revision,admin:actor.admin,familyId:actor.familyId});
 async function handleApi(request,env){try{
   if(!env.DB)throw new InputError('La base de datos no está disponible.',503);
@@ -49,7 +49,7 @@ async function handleApi(request,env){try{
       env.DB.prepare('INSERT INTO hm_sessions (token_hash, room_id, family_id, is_admin, access_version) VALUES (?, ?, ?, 1, 2)').bind(await hash(token),roomId,'f1'),
     ]);return json({roomId,token,...envelope({data:JSON.stringify(state),revision:0},{familyId:'f1',admin:true})},201);
   }
-  const match=path.match(/^\/api\/groups\/([a-f0-9-]{36})(?:\/(join|actions|access))?$/);
+  const match=path.match(/^\/api\/groups\/([a-f0-9-]{36})(?:\/(join|actions|access|statistics))?$/);
   if(!match)return json({error:'Ruta no encontrada.'},404);
   const [,roomId,operation]=match;
   if(operation==='join')throw new InputError('El enlace general ya no da acceso a las familias. Pide tu enlace individual a quien creó el grupo.',410);
@@ -60,6 +60,7 @@ async function handleApi(request,env){try{
   const actor={familyId:session.family_id,admin:!!session.is_admin};
   const row=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
   if(!row)throw new InputError('Grupo no encontrado.',404);
+  if(operation==='statistics'&&request.method==='GET')return json({statistics:statisticsSnapshot(useConfiguredNames(upgradeState(JSON.parse(row.data)),config),actor),revision:row.revision});
   if(!operation&&request.method==='GET')return json(envelope(row,actor,config));
   if(request.method!=='POST')return json({error:'Método no permitido.'},405);
   const b=await body(request);
@@ -80,7 +81,7 @@ async function handleApi(request,env){try{
     const action=config&&b.action?.type==='family'?{...b.action,name:config.users.find(u=>u.familyId===actor.familyId).name}:b.action;
     const state=applyAction(upgradeState(JSON.parse(current.data)),action,actor);
     const result=await env.DB.prepare('UPDATE hm_rooms SET data = ?, revision = revision + 1 WHERE id = ? AND revision = ?').bind(JSON.stringify(state),roomId,current.revision).run();
-    if(result.meta.changes===1)return json(envelope({data:JSON.stringify(state),revision:current.revision+1},actor,config));
+    if(result.meta.changes===1)return json({...envelope({data:JSON.stringify(state),revision:current.revision+1},actor,config),...(action.type==='voteDish'?{statistics:statisticsSnapshot(useConfiguredNames(state,config),actor)}:{})});
     current=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
   }
   throw new InputError('Hay varios cambios a la vez. Tus textos siguen aquí: vuelve a guardar.',409);

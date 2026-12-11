@@ -45,11 +45,34 @@ export function upgradeState(state){
       }
     }
   }
-  state.schema=3;return state;
+  for(const family of state.families)for(const meal of state.meals){
+    const saved=state.preferences[family.id][meal.id];
+    saved.items??={};
+    for(const course of coursesForMeal(meal))saved.items[course]??=itemsFromText(saved.fields[course]??'',course);
+  }
+  state.dishVotes??={};
+  state.schema=4;return state;
 }
 export function familySnapshot(state,actor){
   const own=state.families.find(f=>f.id===actor.familyId);if(!own)fail('Acceso de familia no válido.',403);
-  return {schema:3,family:{...own},meals:state.meals.map(m=>({id:m.id,day:m.day,type:m.type,name:m.name,...state.preferences[own.id][m.id]})),...(actor.admin?{familyDirectory:state.families.map(({id,name})=>({id,name}))}:{})};
+  return {schema:4,family:{...own},meals:state.meals.map(m=>({id:m.id,day:m.day,type:m.type,name:m.name,...state.preferences[own.id][m.id]})),...(actor.admin?{familyDirectory:state.families.map(({id,name})=>({id,name}))}:{})};
+}
+export function coursesForMeal(meal){return meal.type==='breakfast'?['breakfast']:['aperitivos','primero','segundo','postre'];}
+export function itemsFromText(value,course){return String(value??'').split(/\r?\n/).map((value,index)=>({id:`legacy-${course}-${index}`,text:value.replace(/^\s*[-•]\s+/,'').trim(),excluded:false})).filter(item=>item.text);}
+export function normalizedDish(value){return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();}
+function dishVoteKey(mealId,course,value){return JSON.stringify([mealId,course,normalizedDish(value)]);}
+export function statisticsSnapshot(state,actor){
+  if(!state.families.some(f=>f.id===actor.familyId))fail('Acceso de familia no válido.',403);
+  return {familyId:actor.familyId,meals:state.meals.map(meal=>({id:meal.id,day:meal.day,type:meal.type,name:meal.name,families:state.families.map(family=>({id:family.id,name:family.name,items:Object.fromEntries(coursesForMeal(meal).map(course=>[course,state.preferences[family.id][meal.id].items[course].map(item=>{
+    const voters=item.excluded?[]:(state.dishVotes[dishVoteKey(meal.id,course,item.text)]??[]).filter(id=>state.families.some(f=>f.id===id));
+    const matchingFamilies=item.excluded?0:state.families.filter(f=>state.preferences[f.id][meal.id].items[course].some(i=>!i.excluded&&normalizedDish(i.text)===normalizedDish(item.text))).length;
+    return {...item,votes:voters.length,voted:voters.includes(actor.familyId),supporters:voters.map(id=>state.families.find(f=>f.id===id).name),matchingFamilies};
+  })]))}))}))};
+}
+function removeOrphanVotes(state){
+  const active=new Set();
+  for(const family of state.families)for(const meal of state.meals)for(const course of coursesForMeal(meal))for(const item of state.preferences[family.id][meal.id].items[course])if(!item.excluded)active.add(dishVoteKey(meal.id,course,item.text));
+  for(const key of Object.keys(state.dishVotes))if(!active.has(key))delete state.dishVotes[key];
 }
 export function applyAction(state,a,actor){
   if(!a||typeof a!=='object')fail('No se pudo leer el menú.');
@@ -60,6 +83,18 @@ export function applyAction(state,a,actor){
     const name=text(a.name,50);if(!name)fail('Escribe el nombre de tu familia.');
     Object.assign(own,{name,adults:count(a.adults),children:count(a.children),notes:text(a.notes??'',1000),version:own.version+1});return state;
   }
+  if(a.type==='voteDish'){
+    const meal=state.meals.find(m=>m.id===a.mealId);
+    if(!meal||!coursesForMeal(meal).includes(a.course))fail('Plato no encontrado.',404);
+    const target=state.families.find(f=>f.id===a.targetFamilyId);
+    const item=target&&state.preferences[target.id][meal.id].items[a.course].find(i=>i.id===a.itemId);
+    if(!item||item.excluded)fail('Este plato ya no está disponible para votar.',409);
+    if(typeof a.voted!=='boolean')fail('Revisa el voto.');
+    const key=dishVoteKey(meal.id,a.course,item.text),voters=new Set(state.dishVotes[key]??[]);
+    if(a.voted)voters.add(actor.familyId);else voters.delete(actor.familyId);
+    if(voters.size)state.dishVotes[key]=[...voters];else delete state.dishVotes[key];
+    return state;
+  }
   if(a.type!=='setMeal')fail('Este menú ahora se rellena directamente. Actualiza la página.',400);
   const meal=state.meals.find(m=>m.id===a.mealId);if(!meal)fail('Ese turno no corresponde a la estancia.',404);
   const saved=state.preferences[own.id][meal.id];
@@ -67,5 +102,20 @@ export function applyAction(state,a,actor){
   if(!a.fields||typeof a.fields!=='object'||Array.isArray(a.fields))fail('Revisa los apartados del menú.');
   const allowed=meal.type==='breakfast'?['breakfast','notes']:['aperitivos','primero','segundo','postre','notes'];
   if(Object.keys(a.fields).some(k=>!allowed.includes(k)))fail('Hay un apartado que no corresponde a este turno.');
-  state.preferences[own.id][meal.id]={fields:Object.fromEntries(allowed.map(k=>[k,text(a.fields[k]??'')])),version:saved.version+1,defaultsVersion:1};return state;
+  const fields=Object.fromEntries(allowed.map(k=>[k,text(a.fields[k]??'')])),items={};
+  if(a.items!==undefined&&(!a.items||typeof a.items!=='object'||Array.isArray(a.items)||Object.keys(a.items).some(k=>!coursesForMeal(meal).includes(k))))fail('Revisa la lista de platos.');
+  for(const course of coursesForMeal(meal)){
+    if(a.items===undefined){items[course]=itemsFromText(fields[course],course);continue;}
+    const list=a.items[course]??[];
+    if(!Array.isArray(list)||list.length>50)fail('Cada apartado admite hasta 50 platos.');
+    const ids=new Set();
+    items[course]=list.map(item=>{
+      if(!item||typeof item.id!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(item.id)||ids.has(item.id)||typeof item.excluded!=='boolean')fail('Revisa la lista de platos.');
+      ids.add(item.id);const value=text(item.text,2000);if(/[\r\n]/.test(value))fail('Escribe cada plato en una línea distinta.');
+      return {id:item.id,text:value,excluded:item.excluded};
+    }).filter(item=>item.text);
+    fields[course]=text(items[course].map(item=>item.text).join('\n'));
+  }
+  state.preferences[own.id][meal.id]={fields,items,version:saved.version+1,defaultsVersion:1};
+  removeOrphanVotes(state);return state;
 }

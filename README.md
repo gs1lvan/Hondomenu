@@ -8,7 +8,7 @@ Menús individuales de cuatro familias para una estancia rural del 31 de diciemb
 
 Cada familia entra escribiendo únicamente su palabra de acceso en un solo campo, sin indicar apellidos ni usuario. Se admiten mayúsculas, minúsculas y espacios al principio o al final. La sesión se recuerda en el dispositivo y se puede cerrar con «Salir».
 
-Cada acceso abre exclusivamente el perfil y los menús de su familia. La comprobación se hace en el servidor. No existe un selector para saltar a otra familia ni se admiten los anteriores enlaces individuales. Las estadísticas de coincidencias quedan para una fase posterior.
+Cada acceso abre exclusivamente el perfil y los menús de su familia. La comprobación se hace en el servidor. No existe un selector para saltar a otra familia ni se admiten los anteriores enlaces individuales. El enlace «Estadística» del pie abre una comparativa de los menús de las cuatro familias por día y turno. Solo comparte platos; los datos personales, las notas del menú y las alergias del perfil siguen en el acceso de cada familia.
 
 Cabecera a sangre, sin logotipo y con una ilustración distinta para cada día. La imagen tiene más altura, especialmente en móvil; conserva sus proporciones y recorta los laterales para llenar la cabecera. Los días aparecen sobre la parte inferior de la imagen con fondo semitransparente. La familia y «Salir» están superpuestos en la esquina superior derecha.
 
@@ -19,7 +19,13 @@ Cabecera a sangre, sin logotipo y con una ilustración distinta para cada día. 
 | 2 de enero | Desayuno del 2 de enero | Comida del 2 de enero | Cena del 2 de enero |
 | 3 de enero | Desayuno de despedida | No corresponde | No corresponde |
 
-Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: un campo libre. Los nueve turnos empiezan con menús editables. Cada familia puede cambiar sus platos y guardar su versión. Las elecciones anteriores y los campos vaciados expresamente se conservan.
+Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: una lista de platos. Cada apartado tiene una lista editable: un plato por fila, añadir con el botón o con Intro, tachar para descartarlo (queda visible en gris), recuperar y borrar con ×. Los nueve turnos empiezan con menús editables. Cada familia puede cambiar sus platos y guardar su versión. Las elecciones anteriores y los campos vaciados expresamente se conservan.
+
+## Estadística y votos
+
+Cada familia puede apoyar varios platos y retirar sus votos. Un mismo plato, normalizado por mayúsculas, tildes y espacios, comparte contador cuando aparece en varias familias del mismo turno y apartado; cada familia cuenta una vez. Se destacan las coincidencias entre menús y los tres platos con más apoyos del turno. Los platos tachados no admiten votos; los votos se retiran si ya no queda ninguna propuesta activa de ese plato. Cambiar de texto no traslada votos a un plato distinto.
+
+Las listas se guardan junto con los campos de texto anteriores, que se migran conservando los saltos de línea y los menús ya escritos. Las sesiones y la base de datos existentes se conservan.
 
 ## Credenciales y datos
 
