@@ -9,6 +9,7 @@ for(const [url,file,type] of [['/','index.html','text/html'],['/style.css','styl
 assets['/model.js']={body:model,type:'text/javascript; charset=utf-8'};
 assets['/dias-sierra-navidad.webp']={body:(await readFile(resolve(root,'public/dias-sierra-navidad.webp'))).toString('base64'),type:'image/webp',binary:true};
 assets['/llegada-casa.webp']={body:(await readFile(resolve(root,'public/llegada-casa.webp'))).toString('base64'),type:'image/webp',binary:true};
+assets['/llegada-paisaje.webp']={body:(await readFile(resolve(root,'public/llegada-paisaje.webp'))).toString('base64'),type:'image/webp',binary:true};
 const worker=`${model.replace(/export /g,'')}\n${auth.replace(/export /g,'')}\n${api.replace(/export /g,'')}\nconst ASSETS=${JSON.stringify(assets)};\nexport default {async fetch(request,env){const path=new URL(request.url).pathname;if(path.startsWith('/api/'))return api(request,env);const asset=ASSETS[path];if(!asset)return new Response('No encontrado',{status:404});return new Response(request.method==='HEAD'?null:asset.binary?Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)):asset.body,{headers:{'Content-Type':asset.type,'Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://chatgpt.com"}});}};\n`;
 await rm(resolve(root,'dist'),{recursive:true,force:true});
 await mkdir(resolve(root,'dist/server'),{recursive:true});

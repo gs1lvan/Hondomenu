@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,personRoute,FINAL_HOLD_SECONDS} from '../public/arrival-motion.js';
-const timeline=createArrivalTimeline();
+import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,personRoute,FINAL_HOLD_SECONDS,arrivalViewport} from '../public/arrival-motion.js';
+const seeded=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+const timeline=createArrivalTimeline({random:seeded(0x9e3779b9)});
 
 test('Los quince familiares y el podenco completan la llegada, cada uno desde su asiento',()=>{
   assert.equal(ARRIVAL_FAMILIES.reduce((sum,f)=>sum+f.people.length,0),15);
@@ -70,8 +71,7 @@ test('Las familias forman un corrillo y se saludan en grupo antes de entrar',()=
   const entries=Object.entries(e).filter(([name])=>/^person.*Inside$/.test(name)).map(([,time])=>time).sort((a,b)=>a-b);
   assert.equal(entries.length,15);
   assert.ok(entries[0]>e.entryStart);
-  for(let i=1;i<entries.length;i++)assert.ok(entries[i]-entries[i-1]>.8,'La entrada debe ser escalonada.');
-  assert.ok(entries.at(-1)-entries[0]>24);
+  assert.ok(entries.at(-1)-entries[0]>18);
 });
 
 test('La escena final espera cinco segundos después de cerrar la puerta',()=>{
@@ -82,5 +82,45 @@ test('La escena final espera cinco segundos después de cerrar la puerta',()=>{
   for(const frame of timeline.frames.filter(f=>f.time>=e.finalHold)){
     assert.equal(frame.house,0);
     assert.ok(frame.people.every(p=>p.inside));
+  }
+});
+
+
+test('Los grupos de dos, tres y cuatro se mueven juntos y el siguiente espera al anterior',()=>{
+  const patterns=new Set();
+  for(const seed of [0x9e3779b9,0x243f6a88,0xb7e15162,0xdeadbeef,0x12345678,0x6a09e667]){
+    const t=createArrivalTimeline({random:seeded(seed)});
+    patterns.add(t.entryGroups.map(g=>g.size).join(','));
+    assert.deepEqual(t.entryGroups.map(g=>g.size).sort(),[2,2,3,4,4]);
+    for(const [index,group] of t.entryGroups.entries()){
+      const times=group.members.map(([f,m])=>t.events['person'+f+'-'+m+'Inside']);
+      assert.ok(Math.max(...times)-Math.min(...times)<3.1,'Cada grupo debe atravesar la entrada unido.');
+      assert.ok(frameAt(t,group.start+.3).people.filter(p=>p.entryGroup===index&&p.mode==='enter').length===group.size);
+      if(index)assert.ok(group.start-t.entryGroups[index-1].end>=1);
+    }
+    assert.ok(t.frames.at(-1).people.every(p=>p.inside));
+  }
+  assert.ok(patterns.size>=4,'Los tamaños deben cambiar entre reproducciones.');
+});
+
+test('El perro sale pronto y pasea durante los saludos y la entrada del grupo',()=>{
+  assert.ok(timeline.events.dogOut-timeline.events.car3Parked<1.1);
+  assert.ok(timeline.events.dogPatrolLoops>=2);
+  const greetings=timeline.frames.filter(f=>f.time>=timeline.events.greeting3Start&&f.time<=timeline.events.greeting3End);
+  assert.ok(greetings.every(f=>f.people.at(-1).mode==='patrol'));
+  const dog=greetings.map(f=>f.people.at(-1));
+  const travelled=dog.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-dog[i].x,p.y-dog[i].y),0);
+  assert.ok(travelled>300);
+  const beforeKnock=timeline.frames.filter(f=>f.time>timeline.events.dogPeed&&f.time<timeline.events.peopleClosed).map(f=>f.people.at(-1));
+  assert.ok(beforeKnock.filter(p=>p.mode==='wait').length===0);
+});
+
+test('El paisaje cubre móviles y pantallas anchas conservando el tamaño de la escena',()=>{
+  for(const [width,height] of [[393,699],[360,800],[430,932],[1280,720],[2560,1080],[1000,1000]]){
+    const v=arrivalViewport(width,height);
+    assert.ok(Math.abs(v.width/v.height-width/height)<.00001);
+    assert.equal(Math.min(v.width,v.height),1000);
+    assert.ok(v.landscapeSize>=v.width&&v.landscapeSize>=v.height);
+    assert.equal(v.x+v.width/2,500);assert.equal(v.y+v.height/2,500);
   }
 });

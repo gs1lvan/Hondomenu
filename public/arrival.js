@@ -1,6 +1,6 @@
-import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,doorOpen,carRoute} from './arrival-motion.js';
+import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,doorOpen,carRoute,arrivalViewport} from './arrival-motion.js';
 export {ARRIVAL_FAMILIES} from './arrival-motion.js';
-const SEEN='hondomenu-llegada-navidad-v4';
+const SEEN='hondomenu-llegada-navidad-v5';
 let activeIntro=null;
 function pivotMatrix(a,b,c,d,x,y){return `matrix(${a},${b},${c},${d},${x-a*x-c*y},${y-b*x-d*y})`;}
 function footpath(){
@@ -82,7 +82,18 @@ function houseLights(){
   <g transform="translate(737 546)"><g class="arrival-fire"><path d="M-15 17Q-24 0-10-10L-6-25Q9-11 7-2L14-9Q29 15 9 21Z" fill="#ed9251"/><path d="M-5 18Q-11 8-2-4Q7 3 9 14Z" fill="#ffdf92"/></g></g>
   <g class="arrival-smoke" fill="#d7d4d0">${[0,1,2,3,4].map(i=>`<path class="arrival-smoke-wisp" data-wisp="${i}" d="M730 179Q711 162 732 147T731 117Q709 102 732 83Q765 104 748 126T755 160Q762 181 738 185Z"/>`).join('')}</g>`;
 }
-function artwork(){return `<svg class="arrival-scene" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false"><defs><clipPath id="arrival-stage-clip"><rect width="1000" height="1000"/></clipPath><linearGradient id="arrival-door-light" x2="0" y2="1"><stop stop-color="#f9c77a" stop-opacity=".6"/><stop offset="1" stop-color="#f9c77a" stop-opacity="0"/></linearGradient><filter id="arrival-soft-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs><g class="arrival-camera" clip-path="url(#arrival-stage-clip)"><image data-src="./llegada-casa.webp?v=hojas-nieve-1" width="1000" height="1000"/>${approachRoad()}${footpath()}${houseLights()}${houseDoor()}<g class="arrival-cast" stroke="#30323a" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">${ARRIVAL_FAMILIES.map(car).join('')}${ARRIVAL_FAMILIES.map((f,i)=>`<g data-family="${i}">${f.people.map((p,j)=>person(...p,j)).join('')}${f.dog?dog():''}</g>`).join('')}</g><g class="arrival-knock" opacity="0" fill="none" stroke="#e7d2ab" stroke-width="2"><path d="M545 560q6 4 0 8M551 556q11 8 0 16"/></g></g></svg>`;}
+function artwork(){return `<svg class="arrival-scene" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false"><defs><clipPath id="arrival-stage-clip"><rect class="arrival-world-clip" width="1000" height="1000"/></clipPath><filter id="arrival-art-feather"><feGaussianBlur stdDeviation="8"/></filter><mask id="arrival-art-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000"><path d="M48 626 38 478 72 451 76 357 157 320 214 277 272 277 316 306 356 301 373 228 412 224 450 260 490 240 535 212 579 248 625 281 690 259 690 153 772 153 772 300 839 325 894 366 898 445 884 480 902 626Z" fill="#fff" filter="url(#arrival-art-feather)"/></mask><linearGradient id="arrival-door-light" x2="0" y2="1"><stop stop-color="#f9c77a" stop-opacity=".6"/><stop offset="1" stop-color="#f9c77a" stop-opacity="0"/></linearGradient><filter id="arrival-soft-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs><image class="arrival-landscape" data-src="./llegada-paisaje.webp" x="-425" y="-425" width="1850" height="1850"/><g class="arrival-camera" clip-path="url(#arrival-stage-clip)"><image class="arrival-scene-art" data-src="./llegada-casa.webp?v=hojas-nieve-1" width="1000" height="1000" mask="url(#arrival-art-mask)"/>${approachRoad()}${footpath()}${houseLights()}${houseDoor()}<g class="arrival-cast" stroke="#30323a" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">${ARRIVAL_FAMILIES.map(car).join('')}${ARRIVAL_FAMILIES.map((f,i)=>`<g data-family="${i}">${f.people.map((p,j)=>person(...p,j)).join('')}${f.dog?dog():''}</g>`).join('')}</g><g class="arrival-knock" opacity="0" fill="none" stroke="#e7d2ab" stroke-width="2"><path d="M545 560q6 4 0 8M551 556q11 8 0 16"/></g></g></svg>`;}
+
+function fitArrivalViewport(root){
+  const svg=root.querySelector('.arrival-scene'),landscape=root.querySelector('.arrival-landscape'),clip=root.querySelector('.arrival-world-clip');
+  const fit=()=>{
+    const {width,height}=root.getBoundingClientRect(),v=arrivalViewport(width,height),size=v.landscapeSize;
+    svg.setAttribute('viewBox',`${v.x} ${v.y} ${v.width} ${v.height}`);
+    for(const [key,value] of Object.entries({x:(1000-size)/2,y:(1000-size)/2,width:size,height:size}))landscape.setAttribute(key,value);
+    for(const key of ['x','y','width','height'])clip.setAttribute(key,v[key]);
+  };
+  fit();const observer=new ResizeObserver(fit);observer.observe(root);return ()=>observer.disconnect();
+}
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const svgGroup=()=>document.createElementNS('http://www.w3.org/2000/svg','g');
@@ -120,7 +131,7 @@ function drawScene(scene,timeline,time,still=false){
     });
   });
   scene.people.forEach((node,i)=>{
-    const p=a.people[i],q=b.people[i],x=lerp(p.x,q.x),y=lerp(p.y,q.y),greet=lerp(p.greet,q.greet),dog=p.exit==='boot',scale=clamp(.57+(y-584)*.00082,.56,.9),walking=p.mode==='walk'||p.mode==='enter',facing=Math.cos(p.heading)<-.25?-1:1;
+    const p=a.people[i],q=b.people[i],x=lerp(p.x,q.x),y=lerp(p.y,q.y),greet=lerp(p.greet,q.greet),dog=p.exit==='boot',scale=clamp(.57+(y-584)*.00082,.56,.9),walking=p.mode==='walk'||p.mode==='enter'||p.mode==='patrol',facing=Math.cos(p.heading)<-.25?-1:1;
     node.style.opacity=p.opacity;node.setAttribute('transform',`translate(${x} ${y}) scale(${scale*facing} ${scale})`);node.dataset.exit=p.exit;node.dataset.phase=p.mode;
     const car=a.cars[p.family];depth.set(node,p.distance<78&&p.mode==='walk'?car.y+105:y);
     if(dog){
@@ -164,10 +175,10 @@ export function playArrivalIntro({replay=false}={}){
     const app=document.querySelector('#app'),previousFocus=document.activeElement,root=document.createElement('section');
     root.className='arrival-intro';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Llegada navideña a la casa rural');
     root.innerHTML=`<div class="arrival-stage">${artwork()}</div><div class="arrival-controls"><div class="arrival-progress" aria-hidden="true"><span></span></div><button class="arrival-enter" type="button">Entrar en HondoMenú</button></div><div class="arrival-blackout" aria-hidden="true"></div>`;
-    document.body.append(root);app.inert=true;document.body.classList.add('arrival-playing');
+    document.body.append(root);const cleanupLayout=fitArrivalViewport(root);app.inert=true;document.body.classList.add('arrival-playing');
     const enter=root.querySelector('.arrival-enter'),progress=root.querySelector('.arrival-progress span');const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;let frameId,timer,finished=false,closing=false,started=false,cleanupVisibility=()=>{};
     function complete(){
-      if(finished)return;finished=true;cancelAnimationFrame(frameId);clearTimeout(timer);cleanupVisibility();document.removeEventListener('keydown',onKey);
+      if(finished)return;finished=true;cancelAnimationFrame(frameId);clearTimeout(timer);cleanupVisibility();cleanupLayout();document.removeEventListener('keydown',onKey);
       try{sessionStorage.setItem(SEEN,'1');}catch{}
       app.inert=false;document.body.classList.remove('arrival-playing');root.remove();
       if(previousFocus?.isConnected&&previousFocus!==document.body)previousFocus.focus();activeIntro=null;resolve();
@@ -199,7 +210,13 @@ export function playArrivalIntro({replay=false}={}){
       }
       frameId=requestAnimationFrame(step);
     }
-    const image=root.querySelector('image');image.addEventListener('load',start,{once:true});image.addEventListener('error',()=>finish({immediate:true}),{once:true});image.setAttribute('href',new URL('./llegada-casa.webp?v=hojas-nieve-1',import.meta.url).href);timer=setTimeout(()=>finish({immediate:true}),15000);
+    const images=[...root.querySelectorAll('image[data-src]')];let pending=images.length;
+    for(const image of images){
+      image.addEventListener('load',()=>{if(--pending===0)start();},{once:true});
+      image.addEventListener('error',()=>finish({immediate:true}),{once:true});
+      image.setAttribute('href',new URL(image.dataset.src,import.meta.url).href);
+    }
+    timer=setTimeout(()=>finish({immediate:true}),15000);
   });
   return activeIntro;
 }
