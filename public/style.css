@@ -3,10 +3,11 @@
 /* Each atlas row stays proportional while the taller hero crops its sides. */
 body{overflow-x:clip}
 main{padding-top:0}
-.calendar{--hero-height:max(25vw,clamp(320px,34vw,440px));position:relative;isolation:isolate;width:100vw;height:var(--hero-height);margin-inline:calc((100% - 100vw)/2);border:0;border-radius:0;background:#f9f6ef}
-.calendar .daily-art{height:100%;aspect-ratio:auto;background-image:url('./dias-sierra-navidad.webp');background-size:auto 400%;background-repeat:no-repeat;transition:background-position .25s ease}
+.calendar{--hero-height:max(25vw,clamp(320px,34vw,440px));position:relative;isolation:isolate;width:100vw;height:auto;margin-inline:calc((100% - 100vw)/2);border:0;border-radius:0;background:#f8f9f6}
+.calendar-image{position:relative;isolation:isolate;height:var(--hero-height);overflow:hidden}
+.calendar .daily-art{height:100%;aspect-ratio:auto;background-image:url('./dias-sierra-navidad.webp');background-size:auto 400%;background-repeat:no-repeat;transition:none}
 .day-31{background-position:center 0%}.day-1{background-position:center 33.333333%}.day-2{background-position:center 66.666667%}.day-3{background-position:center 100%}
-.calendar .date-tabs{position:absolute;z-index:2;bottom:18px;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 32px));margin:0;padding:5px;gap:4px;border:1px solid #ffffff99;border-radius:18px;background:#ffffffb8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 24px #243b3420}
+.calendar .date-tabs{position:relative;width:min(300px,calc(100% - 24px));margin:4px auto 0;padding:3px;gap:3px;border:0;border-radius:0;background:transparent}
 .calendar .date-tab{min-height:66px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:8px 4px;border:0;border-radius:12px;background:transparent;color:var(--green)}
 .calendar .date-tab strong{display:block;font:1.9rem/1 Georgia,serif}
 .calendar .date-tab span{display:block;margin:0;font-size:.8rem}
@@ -14,17 +15,13 @@ main{padding-top:0}
 .calendar .date-tab:hover:not(.active){background:#ffffff80}
 .calendar #header-actions{position:absolute;z-index:2;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));left:16px;justify-content:flex-end;align-items:center;gap:8px}
 .calendar .family-pill,.calendar .btn.secondary{min-height:44px;background:#ffffffd1;border:1px solid #ffffffb3;color:var(--green);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 2px 12px #243b3414;font-size:.875rem}
-.calendar .family-pill{max-width:min(260px,calc(100% - 82px));border-radius:24px}
+.calendar .family-pill{max-width:min(260px,100%);border-radius:24px}
 .calendar .btn.small{padding:9px 13px;border-radius:24px}
 .family-strip{margin:24px 0 19px}
 @media(max-width:600px){
   .calendar{--hero-height:clamp(180px,50vw,300px)}
-  .calendar .date-tabs{bottom:14px;width:calc(100% - 28px);max-width:400px;padding:4px;border-radius:16px}
-  .calendar .date-tab{min-height:62px;border-radius:11px}
-  .calendar .date-tab strong{font-size:1.8rem}
-  .calendar .date-tab span{font-size:.8rem}
   .calendar #header-actions{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));left:12px;gap:7px}
-  .calendar .family-pill{max-width:calc(100% - 80px);padding:8px 11px}
+  .calendar .family-pill{max-width:100%;padding:8px 11px}
   .family-strip{margin:21px 2px 16px}
 }
 @media(prefers-reduced-motion:reduce){.calendar .daily-art{transition:none}}
@@ -130,7 +127,10 @@ main{padding-top:0}
 .dish-course[data-course="maridajes"]{grid-column:1 / -1}
 
 /* Compact date selector keeps the illustration visible and 44px touch targets. */
-.calendar .date-tabs{width:min(300px,calc(100% - 24px));max-width:300px;bottom:12px;padding:3px;gap:3px;border-radius:14px}
 .calendar .date-tab{min-height:44px;flex-direction:row;align-items:center;gap:4px;padding:6px 4px;border-radius:10px}
-.calendar .date-tab strong{font:1.15rem/1 Georgia,serif}
-.calendar .date-tab span{font-size:.875rem;line-height:1;margin:0}
+.calendar .date-tab strong,.calendar .date-tab span{font:500 .75rem/1.2 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0}
+
+/* Keep both photos visible during the directional day crossfade. */
+.calendar-image.day-transition{background:#101b16}
+.calendar .day-art-previous{position:absolute;inset:0;z-index:1;pointer-events:none;will-change:opacity,transform}
+@media(prefers-reduced-motion:reduce){.calendar .day-art-previous{display:none}}

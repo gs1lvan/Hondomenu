@@ -5,7 +5,7 @@ const typeNames={breakfast:'Desayuno',lunch:'Comida',dinner:'Cena'},icons={break
 const storage='hondomenu-login-v1',modal=$('#modal'),app=$('#app');
 let access=null,state=null,revision=-1,day='31',mealType='lunch',busy=false,online=true,toastTimer,profileVersion=0;
 const drafts=new Map();
-let view='menu',statistics=null,statisticsRevision=-1;
+let view='menu',statistics=null,statisticsRevision=-1,dayTransition=null;
 
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6500);}
 function saveAccess(){try{localStorage.setItem(storage,JSON.stringify(access));}catch{toast('No se pudo recordar la sesión. Podrás volver a entrar con tu palabra de acceso.');}}
@@ -19,12 +19,42 @@ async function refresh(renderChanges=true){if(!access?.token||busy||document.hid
 const button=(label,action,classes='btn',attrs='')=>`<button type="button" class="${classes}" data-do="${action}" ${attrs}>${label}</button>`;
 const errorNode='<p id="form-error" class="form-error" role="alert"></p>';
 function headerDescription(){return {'31':'Cena de Nochevieja junto al ventanal, con uvas y la sierra de Madrid al atardecer','1':'Mesa familiar en el porche de una casa rural con vistas a la sierra de Madrid','2':'Cazuela y pan junto a un ventanal con vistas a la sierra de Madrid','3':'Desayuno de café y tostadas al amanecer con vistas a la sierra de Madrid'}[day];}
-function headerActions(){return !state?'':`<button class="family-pill" data-do="profile" aria-label="Datos de mi familia"><span class="family-dot ${state.family.id}" aria-hidden="true"></span>${esc(state.family.name)}</button>${button('Salir','logout','btn secondary small')}`;}
+function headerActions(){return !state?'':`<button class="family-pill" data-do="profile" aria-label="Datos de mi familia"><span class="family-dot ${state.family.id}" aria-hidden="true"></span>${esc(state.family.name)}</button>`;}
 
+function cancelDayTransition(){
+  const current=dayTransition;if(!current)return;dayTransition=null;
+  current.animations.forEach(animation=>{try{animation.cancel();}catch{}});
+  current.previous.remove();current.header.classList.remove('day-transition');
+}
+function animateDayTransition(previous,direction,colors,previousDay){
+  const header=$('.calendar-image'),art=header?.querySelector('.calendar-art');
+  if(!previous||!header||!art||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||typeof art.animate!=='function')return;
+  previous.removeAttribute('role');previous.removeAttribute('aria-label');previous.setAttribute('aria-hidden','true');previous.classList.add('day-art-previous');
+  header.classList.add('day-transition');header.prepend(previous);
+  const current={header,previous,animations:[]};dayTransition=current;
+  const timing={duration:320,easing:'ease-in-out'};
+  const run=(node,frames)=>{if(typeof node?.animate==='function')current.animations.push(node.animate(frames,timing));};
+  try{
+    run(previous,[{opacity:1,transform:'translateX(0) scale(1)'},{opacity:0,transform:`translateX(${-direction*5}%) scale(1.025)`}]);
+    run(art,[{opacity:0,transform:`translateX(${direction*5}%) scale(1.025)`},{opacity:1,transform:'translateX(0) scale(1)'}]);
+    if(colors){
+      run($(`[data-do="day"][data-day="${previousDay}"]`),[colors.active,colors.idle]);
+      run($('.date-tab.active'),[colors.idle,colors.active]);
+    }
+    Promise.allSettled(current.animations.map(animation=>animation.finished)).then(()=>{if(dayTransition===current)cancelDayTransition();});
+  }catch{if(dayTransition===current)cancelDayTransition();}
+}
 function selectDay(next){
   const selected=DAYS.find(d=>d.id===next);if(!selected||next===day)return;
+  cancelDayTransition();
+  const previousDay=day,previous=$('.calendar-art')?.cloneNode(false),direction=DAYS.findIndex(d=>d.id===next)>DAYS.findIndex(d=>d.id===day)?1:-1;
+  let colors=null;
+  if(typeof window.getComputedStyle==='function'){
+    const active=$('.date-tab.active'),idle=$(`[data-do="day"][data-day="${next}"]`);
+    if(active&&idle){const color=node=>{const style=window.getComputedStyle(node);return {backgroundColor:style.backgroundColor,color:style.color};};colors={active:color(active),idle:color(idle)};}
+  }
   day=next;if(!selected.meals.some(([type,name])=>type===mealType&&name))mealType=selected.meals.find(([,name])=>name)[0];
-  render();
+  render();animateDayTransition(previous,direction,colors,previousDay);
 }
 let imageGesture=null;
 document.addEventListener('pointerdown',event=>{
@@ -46,15 +76,16 @@ document.addEventListener('pointerup',event=>{
   const index=DAYS.findIndex(d=>d.id===day),next=DAYS[index+(dx<0?1:-1)];
   if(next)selectDay(next.id);
 });
-function illustratedHeader(){return `<header class="calendar" aria-label="Del 31 de diciembre al 3 de enero"><div class="calendar-art daily-art day-${day}" role="img" aria-label="${esc(headerDescription())}"></div>${state?`<div id="header-actions" class="hero-actions">${headerActions()}</div>`:''}<nav class="date-tabs" aria-label="Día de la estancia">${DAYS.map(d=>`<button class="date-tab ${d.id===day?'active':''}" data-do="day" data-day="${d.id}" aria-pressed="${d.id===day}" aria-label="${d.label}"><strong>${d.number}</strong><span>${d.month.slice(0,3).toLowerCase()}</span></button>`).join('')}</nav></header>`;}
+function illustratedHeader(){return `<header class="calendar" aria-label="Del 31 de diciembre al 3 de enero"><div class="calendar-image"><div class="calendar-art daily-art day-${day}" role="img" aria-label="${esc(headerDescription())}"></div>${state?`<div id="header-actions" class="hero-actions">${headerActions()}</div>`:''}</div><nav class="date-tabs" aria-label="Día de la estancia">${DAYS.map(d=>`<button class="date-tab ${d.id===day?'active':''}" data-do="day" data-day="${d.id}" aria-pressed="${d.id===day}" aria-label="${d.label}"><strong>${d.number}</strong><span>${d.month.slice(0,3).toLowerCase()}</span></button>`).join('')}</nav></header>`;}
 function render(){
+  cancelDayTransition();
   app.setAttribute('aria-busy','false');
   if(!state){app.innerHTML=`${illustratedHeader()}<section class="entry-card"><h1>Entrar en mi familia</h1><p>Escribe la palabra de acceso de tu familia.</p><form id="login-form"><label class="field"><span>Palabra de acceso</span><input name="word" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256" required placeholder="Vuestra palabra"></label>${errorNode}<button class="btn wide" type="submit">Entrar</button></form></section>`;return;}
 
   if(view==='statistics'){renderStatistics();return;}
   const currentDay=DAYS.find(d=>d.id===day);
   if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
-  app.innerHTML=`${illustratedHeader()}<div class="family-strip"><h1>¿Qué queremos comer?</h1></div><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${mealForm(state.meals.find(m=>m.id===`${day}-${mealType}`))}<div class="bottom-bar"><span id="sync-text"></span>${button('Salir','logout','text-btn')}${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn')}</div>`;
+  app.innerHTML=`${illustratedHeader()}<div class="family-strip"><h1>¿Qué queremos comer?</h1></div><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${mealForm(state.meals.find(m=>m.id===`${day}-${mealType}`))}<div class="bottom-bar"><span id="sync-text"></span>${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn')}</div>`;
   sync();fitDishInputs();
 }
 function coursePlaceholder(course){return course==='breakfast'?'Añade aquí lo que te gusta desayunar':course==='maridajes'?'Añade aquí las bebidas para acompañar el menú':'Añade aquí los platos que más te gustan';}
@@ -95,7 +126,7 @@ function dailyPopular(meals){
 function renderStatistics(){
   const currentDay=DAYS.find(d=>d.id===day);if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
   const meal=statistics?.meals.find(m=>m.id===`${day}-${mealType}`);
-  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Estadística</h1><p>Los gustos de cada familia</p></section>${statistics?dailyPopular(statistics.meals.filter(m=>m.day===day)):''}<nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><p class="voting-hint">Apoya los platos que te apetecen. Tu familia puede votar varios y retirar sus votos.</p><table class="statistics-table" id="statistics-table"><thead><tr><th scope="col">Familia</th><th scope="col">Su menú</th></tr></thead><tbody>${meal.families.map(family=>`<tr><th scope="row"><span class="family-dot ${family.id}" aria-hidden="true"></span>${esc(family.name)}</th><td>${coursesForMeal(meal).map(course=>family.items[course].length?`<section class="stats-course"><h3>${COURSES[course]}</h3><ul>${family.items[course].map(item=>statsDish(item,course,family.id,meal)).join('')}</ul></section>`:'').join('')||'<p class="empty-dishes">Esta familia todavía no ha añadido platos.</p>'}</td></tr>`).join('')}</tbody></table><p class="stats-legend"><span class="coincidence">Coincidencia</span> Un mismo plato comparte votos entre familias. Cada familia cuenta una vez por plato.</p></section>`}<div class="bottom-bar"><span id="sync-text"></span>${button('Salir','logout','text-btn')}${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn active','aria-current="page"')}</div>`;
+  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Estadística</h1><p>Los gustos de cada familia</p></section>${statistics?dailyPopular(statistics.meals.filter(m=>m.day===day)):''}<nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><p class="voting-hint">Apoya los platos que te apetecen. Tu familia puede votar varios y retirar sus votos.</p><table class="statistics-table" id="statistics-table"><thead><tr><th scope="col">Familia</th><th scope="col">Su menú</th></tr></thead><tbody>${meal.families.map(family=>`<tr><th scope="row"><span class="family-dot ${family.id}" aria-hidden="true"></span>${esc(family.name)}</th><td>${coursesForMeal(meal).map(course=>family.items[course].length?`<section class="stats-course"><h3>${COURSES[course]}</h3><ul>${family.items[course].map(item=>statsDish(item,course,family.id,meal)).join('')}</ul></section>`:'').join('')||'<p class="empty-dishes">Esta familia todavía no ha añadido platos.</p>'}</td></tr>`).join('')}</tbody></table><p class="stats-legend"><span class="coincidence">Coincidencia</span> Un mismo plato comparte votos entre familias. Cada familia cuenta una vez por plato.</p></section>`}<div class="bottom-bar"><span id="sync-text"></span>${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn active','aria-current="page"')}</div>`;
   sync();
 }
 function sync(){const node=$('#sync-text');if(node)node.textContent=online?'Tu familia · sesión iniciada':'Sin conexión · tus cambios no se han guardado';}
