@@ -65,7 +65,7 @@ export function playArrivalIntro({replay=false}={}){
   activeIntro=new Promise(resolve=>{
     const app=document.querySelector('#app'),previousFocus=document.activeElement,root=document.createElement('section');
     root.className='arrival-intro';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','arrival-title');root.setAttribute('aria-describedby','arrival-description');
-    root.innerHTML=`<div class="arrival-top"><p class="arrival-eyebrow">Navidad en la sierra</p><button class="arrival-skip" type="button">Saltar</button></div><div class="arrival-story"><h1 id="arrival-title">Todos los caminos<br>nos traen a casa.</h1><p id="arrival-description" class="arrival-sr">Una casa rural de Navidad en la sierra de Madrid. Llegan un Citroën C3 Picasso pistacho, un Renault Kangoo gris, un Volkswagen Golf blanco y un Citroën Xsara Picasso gris oscuro. Se reúnen quince familiares y un podenco. Al entrar, se encienden las luces y la chimenea.</p><div class="arrival-stage">${artwork()}</div></div><div class="arrival-bottom"><p class="arrival-caption" role="status" aria-live="polite">Una casa. Cuatro familias. Nuestra Navidad.</p><div class="arrival-progress" aria-hidden="true"><span></span></div><button class="arrival-enter" type="button">Entrar en HondoMenú</button></div>`;
+    root.innerHTML=`<div class="arrival-top"><p class="arrival-eyebrow">Navidad en la sierra</p><button class="arrival-skip" type="button">Saltar</button></div><div class="arrival-story"><h1 id="arrival-title">Todos los caminos<br>nos traen a casa.</h1><p id="arrival-description" class="arrival-sr">Las familias llegan a una casa rural navideña de la sierra de Madrid. La casa se ilumina y la chimenea se enciende.</p><div class="arrival-stage">${artwork()}</div></div><div class="arrival-bottom"><p class="arrival-caption" role="status" aria-live="polite">Nuestra Navidad empieza aquí.</p><div class="arrival-progress" aria-hidden="true"><span></span></div><button class="arrival-enter" type="button">Entrar en HondoMenú</button></div>`;
     document.body.append(root);app.inert=true;document.body.classList.add('arrival-playing');
     const skip=root.querySelector('.arrival-skip'),enter=root.querySelector('.arrival-enter'),caption=root.querySelector('.arrival-caption'),animations=[],timers=[];
     let finished=false,started=false;
@@ -88,7 +88,7 @@ export function playArrivalIntro({replay=false}={}){
     function start(){
       if(started||finished)return;started=true;root.classList.add('is-ready');
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches||typeof root.animate!=='function';
-      if(reduced){root.classList.add('is-still');caption.textContent='Quince en casa. Ya estamos todos.';return;}
+      if(reduced){root.classList.add('is-still');caption.textContent='Ya estamos en casa.';return;}
       run(root.querySelector('.arrival-camera'),[{transform:'scale(.96)'},{transform:'scale(1.055)'}],{duration:6200,easing:'cubic-bezier(.2,.6,.35,1)'});
       run(root.querySelector('.arrival-progress span'),[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:DURATION,easing:'linear'});
       ARRIVAL_FAMILIES.forEach((family,i)=>{
@@ -108,11 +108,7 @@ export function playArrivalIntro({replay=false}={}){
       run(root.querySelector('.arrival-fire'),[{opacity:0},{opacity:1}],{delay:16800,duration:900});
       run(root.querySelector('.arrival-fire'),[{transform:'scale(1) skewX(-4deg)'},{transform:'scale(.95,1.08) skewX(4deg)'},{transform:'scale(1) skewX(-4deg)'}],{delay:16800,duration:800,iterations:Infinity});
       root.querySelectorAll('.arrival-smoke-wisp').forEach((wisp,i)=>run(wisp,[{opacity:0,transform:'translate(0,0) scale(.7)'},{opacity:.34,offset:.2},{opacity:0,transform:'translate(-35px,-135px) scale(1.5)'}],{delay:17300+i*650,duration:3900,iterations:Infinity,easing:'ease-out'}));
-      say('El pistacho: una pareja, un chico y una chica de 13.',2200);
-      say('El gris: una pareja y dos niñas de 9 y 12.',5350);
-      say('El blanco: una pareja y una chica de 13.',8500);
-      say('El gris oscuro: una pareja, dos chicos de 14 y 19… y el podenco.',11600);
-      say('Encendemos la chimenea. Ya estamos todos.',18100);
+      say('Ya estamos en casa.',18100);
       later(finish,DURATION);
     }
     // Load the scene before starting the clock; skip and enter work during loading.
