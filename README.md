@@ -6,7 +6,7 @@ Menús individuales de cuatro familias para una estancia rural del 31 de diciemb
 
 ## Uso
 
-Cada familia entra con su usuario y contraseña. El usuario admite mayúsculas, minúsculas, tildes y espacios adicionales; la contraseña se introduce tal como se ha configurado. La sesión se recuerda en el dispositivo y se puede cerrar con «Salir».
+Cada familia entra escribiendo únicamente su palabra de acceso en un solo campo, sin indicar apellidos ni usuario. Se admiten mayúsculas, minúsculas y espacios al principio o al final. La sesión se recuerda en el dispositivo y se puede cerrar con «Salir».
 
 Cada acceso abre exclusivamente el perfil y los menús de su familia. La comprobación se hace en el servidor. No existe un selector para saltar a otra familia ni se admiten los anteriores enlaces individuales. Las estadísticas de coincidencias quedan para una fase posterior.
 
@@ -23,7 +23,7 @@ Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: un campo libr
 
 ## Credenciales y datos
 
-Los usuarios reales y los resúmenes de sus contraseñas se configuran mediante el secreto de servidor `FAMILY_LOGIN_CONFIG`. No se incluyen en el código público ni en el frontend. Las contraseñas se verifican con PBKDF2/SHA-256, 100 000 iteraciones y una sal distinta por usuario. El servidor emite una sesión aleatoria vinculada a la familia; cerrar sesión la invalida en la base de datos.
+Las palabras de acceso se verifican contra los resúmenes existentes del secreto de servidor `FAMILY_LOGIN_CONFIG`. No se incluyen en el código público ni en el frontend. Se usa PBKDF2/SHA-256, 100 000 iteraciones y una sal distinta por familia. La palabra se comprueba en el servidor para identificar una única familia; si coincide con varias, se rechaza. Los campos `username` de la configuración se conservan para los clientes anteriores durante la actualización. El servidor emite una sesión aleatoria vinculada a la familia; cerrar sesión la invalida en la base de datos.
 
 La configuración privada identifica el grupo ya existente y sus cuatro familias. No se crean grupos nuevos al iniciar sesión y los menús anteriores se conservan.
 
@@ -47,4 +47,4 @@ Interfaz HTML/CSS/JavaScript. API en un Cloudflare Worker y datos compartidos en
 
 `scripts/build-pages.mjs` prepara `pages-dist/` con rutas relativas y archivos versionados para evitar cachés antiguas. `.github/workflows/pages.yml` comprueba y publica al actualizar `main`. El frontend de Pages llama a la API del Worker con CORS limitado a su origen y con una sesión de familia en cada petición.
 
-Las pruebas cubren los cuatro inicios de sesión, contraseñas incorrectas, cierre de sesión, aislamiento entre familias, permisos, conservación de menús, accesos antiguos y guardado simultáneo.
+Las pruebas cubren los cuatro accesos con una sola palabra, palabras incorrectas o ambiguas, mayúsculas y espacios, compatibilidad con clientes anteriores, cierre de sesión, aislamiento entre familias, permisos, conservación de menús, accesos antiguos y guardado simultáneo.

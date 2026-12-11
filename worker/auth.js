@@ -22,6 +22,19 @@ export async function verifyFamilyPassword(password,account){
   let different=0;for(let i=0;i<64;i++)different|=digest.charCodeAt(i)^account.digest.charCodeAt(i);
   return different===0;
 }
+export async function findFamilyByWord(word,users){
+  if(typeof word!=='string'||word.length>256)return null;
+  const trimmed=word.trim();
+  if(!trimmed||/\s/.test(trimmed))return null;
+  const lower=normalizeFamilyUsername(trimmed);
+  const candidates=[...new Set([trimmed,lower,lower.charAt(0).toUpperCase()+lower.slice(1)])];
+  const matches=await Promise.all(users.map(async account=>{
+    const checks=await Promise.all(candidates.map(candidate=>verifyFamilyPassword(candidate,account)));
+    return checks.some(Boolean)?account:null;
+  }));
+  const accounts=matches.filter(Boolean);
+  return accounts.length===1?accounts[0]:null;
+}
 export function useConfiguredNames(state,config){
   if(config)for(const family of state.families){const account=config.users.find(a=>a.familyId===family.id);if(account)family.name=account.name;}
   return state;

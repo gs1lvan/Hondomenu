@@ -6,14 +6,14 @@ const storage='hondomenu-login-v1',modal=$('#modal'),app=$('#app');
 let access=null,state=null,revision=-1,day='31',mealType='lunch',busy=false,online=true,toastTimer,profileVersion=0;
 const drafts=new Map();
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6500);}
-function saveAccess(){try{localStorage.setItem(storage,JSON.stringify(access));}catch{toast('No se pudo recordar la sesión. Podrás volver a entrar con tu usuario y contraseña.');}}
+function saveAccess(){try{localStorage.setItem(storage,JSON.stringify(access));}catch{toast('No se pudo recordar la sesión. Podrás volver a entrar con tu palabra de acceso.');}}
 async function request(path,body,token=access?.token){
   let response;try{response=await fetch(API_BASE+path,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});}catch{throw new Error('No se ha podido guardar. Comprueba tu conexión e inténtalo de nuevo.');}
   let data;try{data=await response.json();}catch{throw new Error('No se pudo conectar con el menú.');}
   if(!response.ok){const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;throw e;}return data;
 }
 function accept(data){if(data.revision>=revision){state=data.state;revision=data.revision;access.admin=!!data.admin;access.familyId=data.familyId;}online=true;}
-async function refresh(renderChanges=true){if(!access?.token||busy||document.hidden)return;try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu usuario y contraseña.');}else{online=false;sync();}}}
+async function refresh(renderChanges=true){if(!access?.token||busy||document.hidden)return;try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
 const button=(label,action,classes='btn',attrs='')=>`<button type="button" class="${classes}" data-do="${action}" ${attrs}>${label}</button>`;
 const errorNode='<p id="form-error" class="form-error" role="alert"></p>';
 function headerDescription(){return {'31':'Nochevieja: uvas y una mesa festiva en la casa rural','1':'Año Nuevo: una comida en familia al amanecer','2':'2 de enero: cazuela, pan y un día tranquilo en el campo','3':'3 de enero: café y desayuno antes de despedirnos'}[day];}
@@ -22,7 +22,7 @@ function headerActions(){return !state?'':`<button class="family-pill" data-do="
 function illustratedHeader(){return `<header class="calendar" aria-label="Del 31 de diciembre al 3 de enero"><div class="calendar-art daily-art day-${day}" role="img" aria-label="${esc(headerDescription())}"></div><nav class="date-tabs" aria-label="Día de la estancia">${DAYS.map(d=>`<button class="date-tab ${d.id===day?'active':''}" data-do="day" data-day="${d.id}" aria-pressed="${d.id===day}" aria-label="${d.label}"><strong>${d.number}</strong><span>${d.month}</span></button>`).join('')}</nav></header>`;}
 function render(){
   app.setAttribute('aria-busy','false');
-  if(!state){app.innerHTML=`${illustratedHeader()}<section class="entry-card"><h1>Entrar en mi familia</h1><p>Escribe los apellidos de tu familia y vuestra contraseña.</p><form id="login-form"><label class="field"><span>Familia</span><input name="username" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="120" required placeholder="Apellidos de vuestra familia"></label><label class="field"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>${errorNode}<button class="btn wide" type="submit">Entrar</button></form></section>`;return;}
+  if(!state){app.innerHTML=`${illustratedHeader()}<section class="entry-card"><h1>Entrar en mi familia</h1><p>Escribe la palabra de acceso de tu familia.</p><form id="login-form"><label class="field"><span>Palabra de acceso</span><input name="word" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256" required placeholder="Vuestra palabra"></label>${errorNode}<button class="btn wide" type="submit">Entrar</button></form></section>`;return;}
 
   const currentDay=DAYS.find(d=>d.id===day),selectedName=currentDay.meals.find(([type])=>type===mealType)?.[1];
   app.innerHTML=`${illustratedHeader()}<div class="family-strip"><h1>¿Qué queremos comer?</h1><div id="header-actions">${headerActions()}</div></div><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}"><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}${name?'':'<small>No corresponde</small>'}</button>`).join('')}</nav>${selectedName?mealForm(state.meals.find(m=>m.id===`${day}-${mealType}`)):unavailable()}<div class="bottom-bar"><span id="sync-text"></span>${button('Salir','logout','text-btn')}${button('Mi familia','profile','text-btn')}</div>`;
@@ -59,7 +59,7 @@ document.addEventListener('submit',async event=>{
   try{
     const data=new FormData(form);
     if(form.id==='login-form'){
-      const result=await request('/api/login',{username:data.get('username'),password:data.get('password')},null);
+      const result=await request('/api/login',{word:data.get('word')},null);
       access={roomId:result.roomId,token:result.token,admin:false,familyId:result.familyId};revision=-1;drafts.clear();accept(result);saveAccess();history.replaceState(null,'',location.pathname+location.search);render();return;
     }
     let action;

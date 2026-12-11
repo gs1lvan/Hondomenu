@@ -4,11 +4,11 @@ import {pbkdf2Sync} from 'node:crypto';
 import {api} from '../worker/api.js';
 import {database} from '../scripts/sqlite-adapter.mjs';
 function call(env,path,body,token){return api(new Request(`https://menu.test${path}`,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})}),env);}
-async function fixture(){
+async function fixture(words){
   const DB=database();const owner=await(await call({DB},'/api/groups',{})).json();
-  const users=Array.from({length:4},(_,i)=>{const salt=`test-salt-${i}`,password=`TestOnly-${i+1}`,name=i===0?'Familia de pruebas Á':`Familia de pruebas ${i+1}`;return {familyId:`f${i+1}`,name,username:name,salt,digest:pbkdf2Sync(password,salt,100000,32,'sha256').toString('hex')};});
+  const users=Array.from({length:4},(_,i)=>{const salt=`test-salt-${i}`,password=words?.[i]??`TestOnly-${i+1}`,name=i===0?'Familia de pruebas Á':`Familia de pruebas ${i+1}`;return {familyId:`f${i+1}`,name,username:name,salt,digest:pbkdf2Sync(password,salt,100000,32,'sha256').toString('hex')};});
   const env={DB,FAMILY_LOGIN_CONFIG:JSON.stringify({roomId:owner.roomId,users})};
-  const login=async i=>call(env,'/api/login',{username:users[i].username,password:`TestOnly-${i+1}`});
+  const login=async i=>call(env,'/api/login',words?{word:words[i]}:{username:users[i].username,password:`TestOnly-${i+1}`});
   return {DB,owner,env,users,login,path:`/api/groups/${owner.roomId}`};
 }
 test('Los cuatro usuarios entran en su familia y se toleran tildes, espacios y mayúsculas en el usuario',async()=>{
@@ -47,4 +47,33 @@ test('El login conserva los menús ya escritos y mantiene el nombre vinculado a 
 test('Configurar cuatro usuarios es obligatorio para activar el login',async()=>{
   const DB=database();assert.equal((await call({DB},'/api/login',{username:'prueba',password:'prueba'})).status,503);
   assert.equal((await call({DB,FAMILY_LOGIN_CONFIG:'{}'},'/api/login',{username:'prueba',password:'prueba'})).status,503);DB.close();
+});
+
+test('Una sola palabra abre cada familia, admite mayúsculas y conserva el aislamiento y los menús',async()=>{
+  const {DB,owner,env,path}=await fixture(['Bosque','Rio','Monte','Lago']);
+  try{
+    await call({DB},`${path}/actions`,{action:{type:'setMeal',mealId:'31-lunch',expectedVersion:0,fields:{aperitivos:'Menú ya escrito'}}},owner.token);
+    const sessions=[];
+    for(const [i,word] of ['  bosque  ','RIO','mOnTe','Lago'].entries()){
+      const response=await call(env,'/api/login',{word});assert.equal(response.status,200);
+      const data=await response.json();sessions.push(data);assert.equal(data.familyId,`f${i+1}`);
+      assert.equal(data.state.families,undefined);assert.equal(data.state.familyDirectory,undefined);
+    }
+    assert.equal(sessions[0].state.meals[0].fields.aperitivos,'Menú ya escrito');
+    assert.ok(!JSON.stringify(sessions[1]).includes('Menú ya escrito'));
+    assert.equal((await call(env,`${path}/actions`,{action:{type:'setMeal',familyId:'f1',mealId:'31-lunch',expectedVersion:0,fields:{aperitivos:'Cambio ajeno'}}},sessions[1].token)).status,403);
+    for(const word of ['Desconocida','','   ','Bos que',null,123,{},'x'.repeat(257)])assert.equal((await call(env,'/api/login',{word})).status,401);
+    assert.equal((await call(env,'/api/logout',{},sessions[0].token)).status,200);
+    assert.equal((await call(env,path,null,sessions[0].token)).status,401);
+    assert.equal((await call(env,'/api/login',{word:'BOSQUE'})).status,200);
+  }finally{DB.close();}
+});
+test('Una palabra compartida por varias familias se rechaza sin elegir una al azar',async()=>{
+  const {DB,env}=await fixture(['Bosque','Rio','Monte','Lago']);
+  try{
+    const config=JSON.parse(env.FAMILY_LOGIN_CONFIG);
+    config.users[1].salt=config.users[0].salt;config.users[1].digest=config.users[0].digest;
+    env.FAMILY_LOGIN_CONFIG=JSON.stringify(config);
+    assert.equal((await call(env,'/api/login',{word:'bosque'})).status,401);
+  }finally{DB.close();}
 });
