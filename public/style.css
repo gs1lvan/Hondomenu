@@ -18,7 +18,7 @@ main{padding-top:0}
 .calendar .btn.small{padding:9px 13px;border-radius:24px}
 .family-strip{margin:24px 0 19px}
 @media(max-width:600px){
-  .calendar{--hero-height:clamp(280px,76vw,350px)}
+  .calendar{--hero-height:clamp(180px,50vw,300px)}
   .calendar .date-tabs{bottom:14px;width:calc(100% - 28px);max-width:400px;padding:4px;border-radius:16px}
   .calendar .date-tab{min-height:62px;border-radius:11px}
   .calendar .date-tab strong{font-size:1.8rem}
