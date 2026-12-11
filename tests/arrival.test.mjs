@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,personRoute} from '../public/arrival-motion.js';
+import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,personRoute,FINAL_HOLD_SECONDS} from '../public/arrival-motion.js';
 const timeline=createArrivalTimeline();
 
 test('Los quince familiares y el podenco completan la llegada, cada uno desde su asiento',()=>{
@@ -11,7 +11,7 @@ test('Los quince familiares y el podenco completan la llegada, cada uno desde su
     assert.equal(route.exit,kind==='adult'||family.shape==='golf'?'front':'rear');
   });
   assert.ok(timeline.frames.at(-1).people.every(p=>p.inside));
-  assert.ok(timeline.duration<90);
+  assert.ok(timeline.duration<110);
 });
 
 test('El cuarto coche frena antes del cruce y cede el paso a toda la tercera familia',()=>{
@@ -51,21 +51,36 @@ test('El perro olfatea, hace pis y llama cuando la puerta ya está cerrada; vuel
 });
 
 
-test('Las cuatro familias se esperan fuera y se abrazan entre familias antes de entrar',()=>{
+test('Las familias forman un corrillo y se saludan en grupo antes de entrar',()=>{
   const {events:e}=timeline;
-  const gathered=frameAt(timeline,e.allGathered);
-  assert.ok(gathered.people.slice(0,15).every(p=>!p.inside&&p.opacity>.9));
+  const gathered=frameAt(timeline,e.allGathered),guests=gathered.people.slice(0,15);
+  assert.ok(guests.every(p=>!p.inside&&p.opacity>.9));
   assert.equal(gathered.house,0);
-  for(let i=0;i<7;i++){
-    const start=e['hug'+i+'Start'],end=e['hug'+i+'End'];
-    assert.ok(end-start>=2.5);
-    assert.ok(end<e.entryStart);
-    const guests=frameAt(timeline,(start+end)/2).people.filter(p=>p.mode==='hug'&&p.hug>.9);
-    assert.ok(new Set(guests.map(p=>p.family)).size>=2);
+  assert.ok(guests.some(p=>p.x<450)&&guests.some(p=>p.x>590));
+  assert.ok(guests.some(p=>p.y<650)&&guests.some(p=>p.y>910));
+  // All sides face the common centre when their greeting has finished.
+  for(const p of guests)assert.ok(Math.abs(p.heading-Math.atan2(785-p.y,520-p.x))<.01);
+  for(let family=1;family<4;family++){
+    const start=e['greeting'+family+'Start'],end=e['greeting'+family+'End'];
+    assert.ok(end-start>4&&end<e.entryStart);
+    const greeting=frameAt(timeline,(start+end)/2).people.filter(p=>p.mode==='greet'&&p.greet>.9);
+    assert.ok(greeting.length>=8,'Los saludos deben repartirse por el grupo.');
+    assert.ok(new Set(greeting.map(p=>p.family)).size>=2);
   }
   const entries=Object.entries(e).filter(([name])=>/^person.*Inside$/.test(name)).map(([,time])=>time).sort((a,b)=>a-b);
   assert.equal(entries.length,15);
   assert.ok(entries[0]>e.entryStart);
   for(let i=1;i<entries.length;i++)assert.ok(entries[i]-entries[i-1]>.8,'La entrada debe ser escalonada.');
   assert.ok(entries.at(-1)-entries[0]>24);
+});
+
+test('La escena final espera cinco segundos después de cerrar la puerta',()=>{
+  const {events:e}=timeline;
+  assert.equal(FINAL_HOLD_SECONDS,5);
+  assert.equal(e.finalHold,e.dogClosed);
+  assert.ok(e.finish-e.finalHold>=5&&e.finish-e.finalHold<5+timeline.step+.001);
+  for(const frame of timeline.frames.filter(f=>f.time>=e.finalHold)){
+    assert.equal(frame.house,0);
+    assert.ok(frame.people.every(p=>p.inside));
+  }
 });

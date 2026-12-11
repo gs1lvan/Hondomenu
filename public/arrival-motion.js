@@ -23,23 +23,20 @@ export function atDistance(path,distance){
   const [a,b]=[path.points[lo-1],path.points[lo]],span=path.lengths[lo]-path.lengths[lo-1],t=span?(d-path.lengths[lo-1])/span:0;
   return {x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,heading:Math.atan2(b[1]-a[1],b[0]-a[0])};
 }
-// Pairs stand beside the path, leaving its centre clear for later arrivals.
-const MEETING_SPOTS=[
-  [[425,650],[600,650],[425,725],[600,725]],
-  [[454,650],[571,650],[454,725],[571,725]],
-  [[425,800],[600,800],[476,875]],
-  [[454,800],[571,800],[505,875],[534,875]],
-];
-const GREETINGS=[[[0,0],[1,0]],[[0,1],[1,1]],[[0,2],[1,2]],[[0,3],[1,3]],[[2,0],[3,0]],[[2,1],[3,1]],[[2,2],[3,2],[3,3]]];
-// Inner guests leave first, so nobody walks through the person beside them.
-const ENTRY_ORDER=[[1,0],[0,0],[1,1],[0,1],[1,2],[0,2],[1,3],[0,3],[3,0],[2,0],[3,1],[2,1],[3,2],[3,3],[2,2]];
+// A loose circle leaves a shared centre for greetings, without fixed couples.
+const CIRCLE=Array.from({length:15},(_,i)=>{const a=-Math.PI/2+i*Math.PI*2/15;return [Math.round(520+95*Math.cos(a)),Math.min(920,Math.round(785+160*Math.sin(a)))];});
+CIRCLE[5]=[590,850];
+const MEETING_SPOTS=[[13,2,12,3],[0,1,14,4],[11,10,5],[6,7,8,9]].map(indices=>indices.map(i=>CIRCLE[i]));
+// Open the circle from the entrance outwards, leaving room for those behind.
+const ENTRY_ORDER=[[1,0],[1,2],[1,1],[0,0],[0,1],[0,2],[0,3],[2,0],[1,3],[2,1],[2,2],[3,3],[3,0],[3,2],[3,1]];
+export const FINAL_HOLD_SECONDS=5;
 // A small ground grid routes guests around the greeting groups, keeping the
 // centre aisle and the parked cars clear. It runs only when a route is assigned.
 function meetingPath(start,end,obstacles){
   const step=5,x0=390,y0=575,w=48,h=82;
   const key=(x,y)=>y*w+x,cell=p=>[clamp(Math.round((p[0]-x0)/step),0,w-1),clamp(Math.round((p[1]-y0)/step),0,h-1)];
   const [sx,sy]=cell(start),[ex,ey]=cell(end),goal=key(ex,ey),initial=key(sx,sy);
-  const allowed=(x,y)=>x>=0&&x<w&&y>=0&&y<h&&!obstacles.some(p=>Math.abs(x0+x*step-p[0])<27&&Math.abs(y0+y*step-p[1])<70);
+  const allowed=(x,y)=>x>=0&&x<w&&y>=0&&y<h&&!obstacles.some(p=>Math.abs(x0+x*step-p[0])<23&&Math.abs(y0+y*step-p[1])<56);
   const open=new Set([initial]),came=new Map(),cost=new Map([[initial,0]]);
   const estimate=k=>Math.hypot(k%w-ex,Math.floor(k/w)-ey);
   while(open.size){
@@ -65,6 +62,7 @@ export function personRoute(family,index){
   else if(family.shape==='kangoo')points.push([x+104,y+100],[x+111,y+148],[x+113,y+157]);
   else points.push([x+51,y+105],[x+49,y+148],[x+67,y+157]);
   if(x<500)points.push([x+230,y+157],[x+246,y+133]);
+  else if(family.dog)points.push([x-43,982],[x-57,982]);
   else points.push([x-43,y+157],[x-57,y+132]);
   const meeting=MEETING_SPOTS[ARRIVAL_FAMILIES.indexOf(family)][index];
   const spots=MEETING_SPOTS.flat(),obstacles=spots.slice(0,spots.indexOf(meeting));
@@ -86,7 +84,7 @@ export function doorOpen(age,kind){
 
 export function createArrivalTimeline(){
   const dt=.04,frames=[],events={},cars=ARRIVAL_FAMILIES.map((f,i)=>({route:carRoute(i),distance:0,speed:0,arrivedAt:null,...atDistance(carRoute(i).path,0),yielding:false}));
-  const people=ARRIVAL_FAMILIES.flatMap((f,i)=>f.people.map((_,j)=>({family:i,member:j,...personRoute(f,j),distance:0,startedAt:null,inside:false,x:f.park[0]+(j<2?133:73),y:f.park[1]+65,heading:0,mode:'waiting',opacity:0,metAt:null,hug:0,hugSide:1,roadCleared:false})));
+  const people=ARRIVAL_FAMILIES.flatMap((f,i)=>f.people.map((_,j)=>({family:i,member:j,...personRoute(f,j),distance:0,startedAt:null,inside:false,x:f.park[0]+(j<2?133:73),y:f.park[1]+65,heading:0,mode:'waiting',opacity:0,metAt:null,greet:0,roadCleared:false})));
   const dog={family:3,member:4,isDog:true,exit:'boot',distance:0,startedAt:null,inside:false,x:637,y:855,heading:0,mode:'waiting',opacity:0,phase:0,phaseAt:null};
   const dogStages=[
     {mode:'walk',points:[[637,855],[603,890],[575,935],[720,940],[891,924]]},
@@ -99,7 +97,7 @@ export function createArrivalTimeline(){
     {mode:'enter',points:[[536,613],[532,599],[526,582]]},
   ].map(s=>({...s,path:s.points?makePath(s.points):null}));
   const findPerson=([family,member])=>people.find(p=>p.family===family&&p.member===member);
-  const greetings=GREETINGS.map(ids=>({people:ids.map(findPerson),start:null,end:null}));
+  const greetings=ARRIVAL_FAMILIES.map((_,family)=>({family,start:null,end:null}));
   const entryOrder=ENTRY_ORDER.map(findPerson);
   let peopleClosedAt=null,dogOpenAt=null,dogClosedAt=null,firstOpenAt=null,entryAt=null,nextEntry=0;
   for(let tick=0;tick<3500;tick++){
@@ -125,9 +123,9 @@ export function createArrivalTimeline(){
       const entering=person.mode==='enter',next=Math.min(person.path.length,person.distance+(entering?55:77)*dt),pose=atDistance(person.path,next);
       const blocked=people.some(other=>{
         if(other===person||other.opacity<=.3||other.inside)return false;
-        // Partners may stand close enough to embrace; heads retain distinct space.
+        // Guests keep their own space while joining the circle.
         const nearMeeting=other.metAt!==null&&other.mode!=='enter';
-        if(nearMeeting)return Math.abs(pose.x-other.x)<25&&Math.abs(pose.y-other.y)<66;
+        if(nearMeeting)return Math.abs(pose.x-other.x)<21&&Math.abs(pose.y-other.y)<52;
         const corridor=person.x>470&&person.x<565&&person.y<850&&person.distance>220;
         const moving=other.mode==='walk'||other.mode==='enter';
         const ahead=!moving||!entering&&other.mode==='enter'||(corridor?(other.y<person.y-12||(Math.abs(other.y-person.y)<=12&&other.startedAt<=person.startedAt)):other.startedAt<=person.startedAt);
@@ -144,19 +142,28 @@ export function createArrivalTimeline(){
         else{person.metAt=time;person.mode='gather';events['person'+person.family+'-'+person.member+'Gathered']=time;}
       }
     }
-    for(let i=0;i<greetings.length;i++){
-      const greeting=greetings[i];
-      if(greeting.start===null&&greeting.people.every(p=>p.metAt!==null)){
-        greeting.start=time+.3;greeting.end=greeting.start+2.6;events['hug'+i+'Start']=greeting.start;events['hug'+i+'End']=greeting.end;
+    for(const greeting of greetings){
+      if(greeting.start===null&&people.filter(p=>p.family===greeting.family).every(p=>p.metAt!==null)){
+        greeting.start=time+.3;greeting.end=greeting.start+4.4;
+        events['greeting'+greeting.family+'Start']=greeting.start;events['greeting'+greeting.family+'End']=greeting.end;
       }
-      if(greeting.start===null)continue;
-      greeting.people.forEach((p,j)=>{
-        if(p.mode==='enter'||p.inside)return;
-        p.hug=clamp((time-greeting.start)/.6)*clamp((greeting.end-time)/.6);
-        p.hugSide=j===0?1:-1;
-        if(greeting.people[1].x<greeting.people[0].x)p.hugSide*=-1;
-        p.heading=p.hugSide>0?0:Math.PI;p.mode=p.hug>0?'hug':'gather';
-      });
+    }
+    for(const person of people){
+      if(person.metAt===null||person.mode==='enter'||person.inside)continue;
+      person.greet=0;person.heading=Math.atan2(785-person.y,520-person.x);
+      // Each arrival prompts a ripple of waves and nods around the group.
+      for(const greeting of greetings){
+        if(greeting.start===null||person.family>greeting.family)continue;
+        const offset=((person.family*4+person.member)%5)*.24,start=greeting.start+offset,end=greeting.end;
+        const amount=clamp((time-start)/.45)*clamp((end-time)/.55);
+        if(amount>person.greet){
+          person.greet=amount;
+          const others=people.filter(p=>p!==person&&p.metAt!==null&&p.family<=greeting.family);
+          const target=others[(Math.floor((time-greeting.start)/1.1)+person.member+others.length)%others.length];
+          if(target&&amount>.1)person.heading=Math.atan2(target.y-person.y,target.x-person.x);
+        }
+      }
+      person.mode=person.greet>0?'greet':'gather';
     }
     if(entryAt===null&&greetings.every(g=>g.end!==null&&time>=g.end)){
       entryAt=time+.8;events.allGathered=time;events.entryStart=entryAt;
@@ -164,9 +171,9 @@ export function createArrivalTimeline(){
     if(entryAt!==null&&nextEntry<entryOrder.length&&time>=entryAt+nextEntry*1.65){
       const person=entryOrder[nextEntry],lane=person.meeting[0]<520?-21:21;
       const obstacles=people.filter(p=>p!==person&&!p.inside&&p.mode!=='enter').map(p=>[p.x,p.y]);
-      const approach=meetingPath([person.x,person.y],[520+lane,611],obstacles);
+      const approach=meetingPath([person.x,person.y],[520,600],obstacles);
       person.path=makePath([...approach,[520+lane*.45,590],[520+lane*.45,578]]);
-      person.distance=0;person.hug=0;person.mode='enter';person.startedAt=time;nextEntry++;
+      person.distance=0;person.greet=0;person.mode='enter';person.startedAt=time;nextEntry++;
     }
     if(people.every(p=>p.inside)&&peopleClosedAt===null){events.peopleInside=time;peopleClosedAt=time+1.35;events.peopleClosed=peopleClosedAt;}
     if(cars[3].arrivedAt!==null&&time>=cars[3].arrivedAt+7.5&&!dog.inside){
@@ -188,8 +195,8 @@ export function createArrivalTimeline(){
     let house=firstOpenAt===null?0:clamp((time-firstOpenAt)/.65);
     if(peopleClosedAt!==null)house*=clamp((peopleClosedAt-time)/.65);
     if(dogOpenAt!==null)house=Math.max(house,clamp((time-dogOpenAt)/.65)*(dogClosedAt===null?1:clamp((dogClosedAt-time)/.65)));
-    frames.push({time,house,celebration:peopleClosedAt!==null&&time>peopleClosedAt,cars:cars.map(c=>({x:c.x,y:c.y,heading:c.heading,speed:c.speed,yielding:c.yielding,visible:time>=ARRIVAL_FAMILIES[cars.indexOf(c)].at,age:c.arrivedAt===null?-1:time-c.arrivedAt})),people:[...people,dog].map(p=>({x:p.x,y:p.y,heading:p.heading,opacity:p.opacity,mode:p.mode,inside:p.inside,family:p.family,member:p.member,exit:p.exit,distance:p.distance,hug:p.hug??0,hugSide:p.hugSide??1,roadCleared:p.roadCleared??false})),knocking:dog.mode==='knock'});
-    if(dogClosedAt!==null&&time>dogClosedAt+3.1){events.finish=time;break;}
+    frames.push({time,house,celebration:peopleClosedAt!==null&&time>peopleClosedAt,cars:cars.map(c=>({x:c.x,y:c.y,heading:c.heading,speed:c.speed,yielding:c.yielding,visible:time>=ARRIVAL_FAMILIES[cars.indexOf(c)].at,age:c.arrivedAt===null?-1:time-c.arrivedAt})),people:[...people,dog].map(p=>({x:p.x,y:p.y,heading:p.heading,opacity:p.opacity,mode:p.mode,inside:p.inside,family:p.family,member:p.member,exit:p.exit,distance:p.distance,greet:p.greet??0,roadCleared:p.roadCleared??false})),knocking:dog.mode==='knock'});
+    if(dogClosedAt!==null&&time>=dogClosedAt+FINAL_HOLD_SECONDS){events.finalHold=dogClosedAt;events.finish=time;break;}
   }
   if(!events.finish)throw new Error('La llegada no ha terminado: hay un recorrido bloqueado.');
   return {frames,events,duration:events.finish,step:dt};

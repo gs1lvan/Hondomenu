@@ -1,6 +1,6 @@
 .arrival-playing{overflow:hidden}
 .arrival-intro{position:fixed;inset:0;z-index:1000;overflow:hidden;background:#142332;color:#f1e4ce;isolation:isolate}
-.arrival-intro::before{content:"";position:absolute;inset:-25px;z-index:-1;background:linear-gradient(#14233255,#142332aa),url('./llegada-casa.webp') center/cover;filter:blur(20px);opacity:.28}
+.arrival-intro::before{content:"";position:absolute;inset:-25px;z-index:-1;background:linear-gradient(#14233255,#142332aa),url('./llegada-casa.webp?v=hojas-nieve-1') center/cover;filter:blur(20px);opacity:.28}
 .arrival-stage{width:100%;height:100%;overflow:hidden;opacity:0}
 .arrival-intro.is-ready .arrival-stage{opacity:1}
 .arrival-scene{display:block;width:100%;height:100%;overflow:hidden}
@@ -15,3 +15,10 @@
 .arrival-person .arrival-leg{fill:none;stroke-width:3.2}
 @media(max-width:600px){.arrival-controls{left:16px;right:16px;bottom:max(12px,env(safe-area-inset-bottom));justify-content:center;gap:12px}.arrival-progress{width:70px}.arrival-enter{font-size:.8125rem;padding:10px 16px}.arrival-scene{transform:scale(1.04);transform-origin:center}}
 @media(prefers-reduced-motion:reduce){.arrival-progress{display:none}}
+
+.arrival-blackout{position:absolute;inset:0;z-index:3;background:#000;opacity:0;pointer-events:none;transition:opacity 900ms ease-in-out}
+.arrival-intro.is-fading .arrival-blackout{opacity:1;pointer-events:auto}
+.arrival-intro.is-revealing{background:transparent}
+.arrival-intro.is-revealing::before,.arrival-intro.is-revealing .arrival-stage,.arrival-intro.is-revealing .arrival-controls{visibility:hidden}
+.arrival-intro.is-revealing .arrival-blackout{opacity:0;transition-duration:850ms}
+@media(prefers-reduced-motion:reduce){.arrival-blackout,.arrival-intro.is-revealing .arrival-blackout{transition-duration:120ms}}
