@@ -10,14 +10,14 @@ await writeFile(resolve(out,'.nojekyll'),'');
 // Catch root-relative links that would break at /Hondomenu/ on GitHub Pages.
 let html=await readFile(resolve(out,'index.html'),'utf8');
 // Version asset names so a browser cannot combine new HTML with old cached JS/CSS.
-const names=['app.js','model.js','config.js','style.css','arrival.js','arrival.css','arrival-motion.js'];
+const names=['app.js','model.js','config.js','style.css','arrival.js','arrival.css','arrival-motion.js','tutorial.js'];
 const contents=await Promise.all(names.map(name=>readFile(resolve(out,name),'utf8')));
 const version=createHash('sha256').update(contents.join('\n')).digest('hex').slice(0,12);
 for(let i=0;i<names.length;i++){
   const name=names[i],dot=name.lastIndexOf('.');
   const versioned=name.slice(0,dot)+'.'+version+name.slice(dot);
   let content=contents[i];
-  if(name==='app.js')content=content.replace("'./model.js'","'./model."+version+".js'").replace("'./config.js'","'./config."+version+".js'").replace("'./arrival.js'","'./arrival."+version+".js'");
+  if(name==='app.js')content=content.replace("'./model.js'","'./model."+version+".js'").replace("'./config.js'","'./config."+version+".js'").replace("'./arrival.js'","'./arrival."+version+".js'").replace("'./tutorial.js'","'./tutorial."+version+".js'");
   if(name==='arrival.js')content=content.replaceAll("'./arrival-motion.js'","'./arrival-motion."+version+".js'");
   await writeFile(resolve(out,versioned),content);
   html=html.replaceAll('./'+name,'./'+versioned);

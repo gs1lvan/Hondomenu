@@ -1,11 +1,19 @@
 import {DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish} from './model.js';
 import {API_BASE} from './config.js';
 import {playArrivalIntro} from './arrival.js';
+import {createMenuTutorial} from './tutorial.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const typeNames={breakfast:'Desayuno',lunch:'Comida',dinner:'Cena'},icons={breakfast:'☕',lunch:'☀',dinner:'☾'};
 const storage='hondomenu-login-v1',modal=$('#modal'),app=$('#app');
 let access=null,state=null,revision=-1,day='31',mealType='lunch',busy=false,online=true,toastTimer,profileVersion=0;
 const drafts=new Map();
+let arrivalFinished=Promise.resolve();
+const tutorial=createMenuTutorial({getContext:()=>access?.token&&state?{roomId:access.roomId,familyId:state.family.id}:null,onPreferenceError:()=>toast('No se pudo recordar la opción del tutorial en este dispositivo.')});
+async function maybeShowTutorial(){
+  const expected=access?.roomId+':'+access?.familyId;await arrivalFinished;
+  if(!state||!access?.token||expected!==access.roomId+':'+access.familyId||modal.open)return;
+  tutorial.start({automatic:true});
+}
 let view='menu',statistics=null,statisticsRevision=-1,dayTransition=null;
 
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6500);}
@@ -16,7 +24,7 @@ async function request(path,body,token=access?.token){
   if(!response.ok){const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;throw e;}return data;
 }
 function accept(data){if(data.revision>=revision){state=data.state;revision=data.revision;access.admin=!!data.admin;access.familyId=data.familyId;}online=true;}
-async function refresh(renderChanges=true){if(!access?.token||busy||document.hidden)return;if(view==='statistics'){try{await loadStatistics(renderChanges);}catch{online=false;sync();}return;}try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
+async function refresh(renderChanges=true){if(!access?.token||busy||document.hidden||tutorial.isOpen())return;if(view==='statistics'){try{await loadStatistics(renderChanges);}catch{online=false;sync();}return;}try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!tutorial.isOpen()&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
 const button=(label,action,classes='btn',attrs='')=>`<button type="button" class="${classes}" data-do="${action}" ${attrs}>${label}</button>`;
 const errorNode='<p id="form-error" class="form-error" role="alert"></p>';
 function headerDescription(){return {'31':'Cena de Nochevieja junto al ventanal, con uvas y la sierra de Madrid al atardecer','1':'Mesa familiar en el porche de una casa rural con vistas a la sierra de Madrid','2':'Cazuela y pan junto a un ventanal con vistas a la sierra de Madrid','3':'Desayuno de café y tostadas al amanecer con vistas a la sierra de Madrid'}[day];}
@@ -86,7 +94,7 @@ function render(){
   if(view==='statistics'){renderStatistics();return;}
   const currentDay=DAYS.find(d=>d.id===day);
   if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
-  app.innerHTML=`${illustratedHeader()}<div class="family-strip"><h1>¿Qué queremos comer?</h1></div><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${mealForm(state.meals.find(m=>m.id===`${day}-${mealType}`))}<div class="bottom-bar"><span id="sync-text"></span>${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn')}${button('Ver llegada','arrival','text-btn')}</div>`;
+  app.innerHTML=`${illustratedHeader()}<div class="family-strip"><h1>¿Qué queremos comer?</h1></div><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${mealForm(state.meals.find(m=>m.id===`${day}-${mealType}`))}<div class="bottom-bar"><span id="sync-text"></span>${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn')}${button('Ver llegada','arrival','text-btn')}${button('Ver tutorial','tutorial','text-btn')}</div>`;
   sync();fitDishInputs();
 }
 function coursePlaceholder(course){return course==='breakfast'?'Añade aquí lo que te gusta desayunar':course==='maridajes'?'Añade aquí las bebidas para acompañar el menú':'Añade aquí los platos que más te gustan';}
@@ -127,7 +135,7 @@ function dailyPopular(meals){
 function renderStatistics(){
   const currentDay=DAYS.find(d=>d.id===day);if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
   const meal=statistics?.meals.find(m=>m.id===`${day}-${mealType}`);
-  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Estadística</h1><p>Los gustos de cada familia</p></section>${statistics?dailyPopular(statistics.meals.filter(m=>m.day===day)):''}<nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><p class="voting-hint">Apoya los platos que te apetecen. Tu familia puede votar varios y retirar sus votos.</p><table class="statistics-table" id="statistics-table"><thead><tr><th scope="col">Familia</th><th scope="col">Su menú</th></tr></thead><tbody>${meal.families.map(family=>`<tr><th scope="row"><span class="family-dot ${family.id}" aria-hidden="true"></span>${esc(family.name)}</th><td>${coursesForMeal(meal).map(course=>family.items[course].length?`<section class="stats-course"><h3>${COURSES[course]}</h3><ul>${family.items[course].map(item=>statsDish(item,course,family.id,meal)).join('')}</ul></section>`:'').join('')||'<p class="empty-dishes">Esta familia todavía no ha añadido platos.</p>'}</td></tr>`).join('')}</tbody></table><p class="stats-legend"><span class="coincidence">Coincidencia</span> Un mismo plato comparte votos entre familias. Cada familia cuenta una vez por plato.</p></section>`}<div class="bottom-bar"><span id="sync-text"></span>${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn active','aria-current="page"')}${button('Ver llegada','arrival','text-btn')}</div>`;
+  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Estadística</h1><p>Los gustos de cada familia</p></section>${statistics?dailyPopular(statistics.meals.filter(m=>m.day===day)):''}<nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><p class="voting-hint">Apoya los platos que te apetecen. Tu familia puede votar varios y retirar sus votos.</p><table class="statistics-table" id="statistics-table"><thead><tr><th scope="col">Familia</th><th scope="col">Su menú</th></tr></thead><tbody>${meal.families.map(family=>`<tr><th scope="row"><span class="family-dot ${family.id}" aria-hidden="true"></span>${esc(family.name)}</th><td>${coursesForMeal(meal).map(course=>family.items[course].length?`<section class="stats-course"><h3>${COURSES[course]}</h3><ul>${family.items[course].map(item=>statsDish(item,course,family.id,meal)).join('')}</ul></section>`:'').join('')||'<p class="empty-dishes">Esta familia todavía no ha añadido platos.</p>'}</td></tr>`).join('')}</tbody></table><p class="stats-legend"><span class="coincidence">Coincidencia</span> Un mismo plato comparte votos entre familias. Cada familia cuenta una vez por plato.</p></section>`}<div class="bottom-bar"><span id="sync-text"></span>${button('Mi familia','profile','text-btn')}${button('Estadística','statistics','text-btn active','aria-current="page"')}${button('Ver llegada','arrival','text-btn')}${button('Ver tutorial','tutorial','text-btn')}</div>`;
   sync();
 }
 function sync(){const node=$('#sync-text');if(node)node.textContent=online?'Tu familia · sesión iniciada':'Sin conexión · tus cambios no se han guardado';}
@@ -154,7 +162,7 @@ function editDish(target,operation){
 function showModal(title,content){$('#modal-content').innerHTML=`<div class="modal-head"><h2 id="modal-title">${esc(title)}</h2>${button('×','close','icon-btn','aria-label="Cerrar"')}</div><div class="modal-body">${content}</div>`;if(!modal.open)modal.showModal();}
 function closeModal(){modal.close();}
 function profile(){profileVersion=state.family.version;const f=state.family;showModal('Nuestra familia',`<form id="profile-form"><label class="field"><span>Nombre de la familia</span><input name="name" readonly maxlength="50" value="${esc(f.name)}"></label><div class="field-row"><label class="field"><span>Adultos</span><input type="number" min="0" max="50" name="adults" required value="${f.adults}"></label><label class="field"><span>Niños</span><input type="number" min="0" max="50" name="children" required value="${f.children}"></label></div><label class="field"><span>Alergias, intolerancias o preferencias</span><textarea name="notes" maxlength="1000" rows="3">${esc(f.notes)}</textarea></label>${errorNode}<div class="modal-actions"><button class="btn" type="submit">Guardar familia</button></div></form><div class="family-session">${button('Cerrar sesión','logout','text-btn')}</div>`);}
-function forgetSession(){access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
+function forgetSession(){tutorial.close({remember:false});access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
 async function logout(){if(busy)return;busy=true;try{await request('/api/logout',{});}catch{}finally{busy=false;forgetSession();history.replaceState(null,'',location.pathname+location.search);closeModal();render();toast('Sesión cerrada');}}
 document.addEventListener('input',event=>{
   const form=event.target.closest('#meal-form');if(!form)return;capture(form);
@@ -168,7 +176,8 @@ document.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shift
 document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-do]');if(!target||target.disabled)return;const d=target.dataset;
   if(d.do==='close')return closeModal();
-  if(d.do==='arrival')return playArrivalIntro({replay:true});
+  if(d.do==='arrival'){arrivalFinished=playArrivalIntro({replay:true});return arrivalFinished;}
+  if(d.do==='tutorial'){if(busy)return;if(view!=='menu'){view='menu';render();}return tutorial.start();}
   if(d.do==='statistics'){if(busy)return;view='statistics';render();window.scrollTo(0,0);try{await loadStatistics();window.scrollTo(0,0);}catch(e){if(e.status===401){forgetSession();render();}toast(e.message);}return;}
   if(d.do==='menu'){view='menu';render();window.scrollTo(0,0);return;}
   if(d.do==='add-dish')return editDish(target,'add');
@@ -194,7 +203,7 @@ document.addEventListener('submit',async event=>{
     const data=new FormData(form);
     if(form.id==='login-form'){
       const result=await request('/api/login',{word:data.get('word')},null);
-      access={roomId:result.roomId,token:result.token,admin:false,familyId:result.familyId};revision=-1;drafts.clear();accept(result);saveAccess();history.replaceState(null,'',location.pathname+location.search);render();return;
+      access={roomId:result.roomId,token:result.token,admin:false,familyId:result.familyId};revision=-1;drafts.clear();accept(result);saveAccess();history.replaceState(null,'',location.pathname+location.search);render();void maybeShowTutorial();return;
     }
     let action;
     if(form.id==='meal-form'){capture(form);const draft=drafts.get(form.dataset.meal);action={type:'setMeal',mealId:form.dataset.meal,fields:draft.fields,items:draft.items,expectedVersion:draft.baseVersion};}
@@ -209,11 +218,11 @@ document.addEventListener('submit',async event=>{
 });
 window.addEventListener('beforeunload',event=>{if([...drafts.values()].some(d=>d.dirty)){event.preventDefault();event.returnValue='';}});
 async function init(){
-  playArrivalIntro();
+  arrivalFinished=playArrivalIntro();
   try{access=JSON.parse(localStorage.getItem(storage)||'null');}catch{access=null;}
   // Old family links no longer grant access: this version always uses a login.
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   if(access?.token){try{const data=await request(`/api/groups/${access.roomId}`);accept(data);}catch{forgetSession();}}
-  render();
+  render();void maybeShowTutorial();
 }
 init();setInterval(()=>refresh(),6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});window.addEventListener('online',()=>refresh());window.addEventListener('offline',()=>{online=false;sync();});

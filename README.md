@@ -31,6 +31,12 @@ Los menús se guardan al pulsar Guardar en D1 (Cloudflare), mediante la API comp
 
 Comidas y cenas: aperitivos, primero, segundo, postre y maridajes. Maridajes empieza vacío y permite añadir las bebidas para acompañar el menú; no aparece en los desayunos. Desayunos: una lista de platos. Cada apartado tiene una lista editable: un plato por fila, añadir con el botón o con Intro, tachar para descartarlo (queda visible en gris), recuperar y borrar con ×. Los apartados vacíos muestran una indicación para añadir los platos preferidos; pulsarla abre una fila editable. Los campos vaciados expresamente permanecen vacíos al volver a entrar. Cada familia puede cambiar sus platos y guardar su versión. Las elecciones anteriores y los campos vaciados expresamente se conservan.
 
+## Tutorial de uso
+
+Al entrar en una familia se ofrece una guía después de la animación de llegada. Explica las fechas, los turnos, cómo añadir, tachar y borrar platos, guardar el menú y apoyar platos en Estadística. Los ejemplos interactivos pertenecen solo a la guía: no crean borradores ni modifican los menús reales, ni envían votos al servidor.
+
+La casilla «No volver a mostrar este tutorial» recuerda la elección en ese navegador para esa familia. Sin marcarla, la guía se ofrece al volver a entrar en otra sesión de la aplicación; no se repite al editar o guardar durante la sesión actual. «Ver tutorial», al pie del menú y de Estadística, permite repetirla cuando se quiera. El tutorial conserva los cambios pendientes y funciona con teclado y en móvil.
+
 ## Estadística y votos
 
 Cada familia puede apoyar varios platos y retirar sus votos. Un mismo plato, normalizado por mayúsculas, tildes y espacios, comparte contador cuando aparece en varias familias del mismo turno y apartado; cada familia cuenta una vez. Se destacan las coincidencias entre menús. El resumen «Más apoyados del día» muestra desayuno, comida y cena del día elegido, independientemente de la pestaña de la comparativa. Cada comida se separa en aperitivos, primeros, segundos, postres y maridajes; aparecen los platos con más votos de cada apartado, incluidos todos los empatados. Los apartados sin apoyos indican «Sin votos todavía». Los platos tachados no admiten votos; los votos se retiran si ya no queda ninguna propuesta activa de ese plato. Cambiar de texto no traslada votos a un plato distinto.

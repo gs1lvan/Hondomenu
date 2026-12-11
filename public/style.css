@@ -137,3 +137,42 @@ main{padding-top:0}
 
 .family-session{margin-top:22px;padding-top:12px;border-top:1px solid var(--line)}
 .family-session .text-btn{font-size:.875rem;min-height:44px}
+
+
+/* The guide uses local examples and highlights the controls on the real page. */
+.tutorial-playing{overflow:hidden}
+.tutorial-dialog{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#243b34;overflow:hidden}
+.tutorial-dialog::backdrop{background:transparent;backdrop-filter:none}
+.tutorial-focus{position:fixed;border:3px solid #e7c68e;border-radius:14px;box-shadow:0 0 0 100vmax #102820b8;pointer-events:none}
+.tutorial-focus[hidden]{display:block!important;inset:0;width:100%;height:100%;border:0;border-radius:0;background:#102820b8;box-shadow:none}
+.tutorial-card{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;border:1px solid #dfe7dd;border-radius:20px;padding:22px;background:#fff;box-shadow:0 18px 70px #0a241e55;isolation:isolate}
+.tutorial-dialog[data-placement="top"] .tutorial-card{top:max(18px,env(safe-area-inset-top));bottom:auto}
+.tutorial-dialog[data-placement="center"] .tutorial-card{top:50%;bottom:auto;transform:translate(-50%,-50%)}
+.tutorial-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.tutorial-counter{font-size:.875rem;color:var(--muted)}
+.tutorial-close{display:flex;align-items:center;justify-content:center;flex-shrink:0;min-width:44px;min-height:44px;border-radius:50%;background:#eef3ec;color:var(--green);font-size:1.55rem}
+.tutorial-copy h2{font-size:1.9rem;line-height:1.15;color:var(--green);margin:0 0 12px}
+.tutorial-copy>p{font-size:1rem;line-height:1.65;margin:0}
+.tutorial-hide{display:flex;gap:10px;align-items:center;min-height:44px;margin:18px 0 10px;font-size:.875rem;line-height:1.4;cursor:pointer}
+.tutorial-hide input{width:20px;height:20px;flex-shrink:0;margin:0;accent-color:var(--green)}
+.tutorial-actions{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.tutorial-actions .btn{min-height:44px;font-size:.875rem}
+.tutorial-actions .btn:disabled{opacity:.45;cursor:default}
+.tutorial-practice{margin-top:16px;padding:14px;border:1px solid #d8e3d6;border-radius:12px;background:#f4f7f0}
+.tutorial-demo-note{font-size:.8125rem;line-height:1.5;color:var(--muted);margin:0 0 10px}
+.tutorial-demo-list{list-style:none;padding:0;margin:0 0 12px}
+.tutorial-demo-list li{display:grid;grid-template-columns:34px minmax(0,1fr)34px;gap:4px;align-items:center;border-bottom:1px solid #dfe7db;min-height:46px}
+.tutorial-demo-list button{min-width:34px;min-height:44px;background:transparent;color:var(--green);font-size:1.3rem}
+.tutorial-demo-list span{font-size:1rem;line-height:1.45;overflow-wrap:anywhere}
+.tutorial-demo-list .is-excluded span{text-decoration:line-through;color:var(--muted)}
+.tutorial-example-label{display:block;font-size:.875rem;margin:10px 0 6px;font-weight:600}
+.tutorial-add{display:flex;gap:8px;align-items:stretch}
+.tutorial-add input{width:100%;min-width:0;min-height:44px;border:1px solid #c7d6c5;border-radius:9px;padding:9px 10px;background:#fff;color:#243b34;font-size:1rem}
+.tutorial-add .btn{padding:9px 12px;flex-shrink:0;font-size:.875rem}
+.tutorial-demo-status{font-size:.875rem;line-height:1.5;color:var(--muted);margin:10px 0 0}
+.tutorial-demo-summary{font-size:1rem;line-height:1.5;overflow-wrap:anywhere;margin:0 0 14px}
+.tutorial-save{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tutorial-example-state{border-radius:20px;background:#fcf1d8;color:#8a6925;padding:6px 10px;font-size:.875rem}
+.tutorial-example-state.is-saved{background:#e5efdf;color:var(--green)}
+.tutorial-example-count{font-size:.875rem;color:var(--muted)}
+@media(max-width:600px){.tutorial-card{padding:17px;width:calc(100vw - 24px);max-height:calc(100dvh - 24px);bottom:max(12px,env(safe-area-inset-bottom))}.tutorial-dialog[data-placement="top"] .tutorial-card{top:max(12px,env(safe-area-inset-top))}.tutorial-copy h2{font-size:1.65rem}.tutorial-practice{padding:12px}.tutorial-add{flex-wrap:wrap}.tutorial-add .btn{width:100%}.tutorial-actions .btn{padding:10px 12px}.tutorial-hide{margin-top:14px}}
