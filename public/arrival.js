@@ -1,6 +1,6 @@
 import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,doorOpen,carRoute,arrivalViewport} from './arrival-motion.js';
 export {ARRIVAL_FAMILIES} from './arrival-motion.js';
-const SEEN='hondomenu-llegada-navidad-v5';
+const SEEN='hondomenu-llegada-navidad-v6';
 let activeIntro=null;
 function pivotMatrix(a,b,c,d,x,y){return `matrix(${a},${b},${c},${d},${x-a*x-c*y},${y-b*x-d*y})`;}
 function footpath(){
