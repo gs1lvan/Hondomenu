@@ -1,4 +1,4 @@
-import {newGroup,upgradeState,familySnapshot,statisticsSnapshot,applyAction,InputError} from './model.js';
+import {newGroup,upgradeState,familySnapshot,statisticsSnapshot,applyAction,normalizedDish,DEFAULT_MENUS,itemsFromText,InputError} from './model.js';
 import {normalizeFamilyUsername,familyLoginConfig,verifyFamilyPassword,findFamilyByWord,useConfiguredNames} from './auth.js';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -8,6 +8,7 @@ const envelope=(row,actor,config=null)=>({state:familySnapshot(useConfiguredName
 export function prepareTestData(state,env){
   if(!env.FAMILY_TEST_DATA)return state;
   let seed;try{seed=JSON.parse(env.FAMILY_TEST_DATA);}catch{throw new InputError('La carga de prueba no es válida.',503);}
+  if(seed?.mode!==undefined&&seed.mode!=='remove')throw new InputError('La operación de prueba no es válida.',503);
   if(!seed||typeof seed.id!=='string'||!/^demo-[a-z0-9-]{1,60}$/.test(seed.id)||!seed.families||typeof seed.families!=='object')throw new InputError('La carga de prueba no es válida.',503);
   if(state.testDataRuns?.includes(seed.id))return state;
   upgradeState(state);
@@ -19,9 +20,14 @@ export function prepareTestData(state,env){
       const items=structuredClone(saved.items);
       for(const [course,values] of Object.entries(additions)){
         if(!Array.isArray(items[course])||!Array.isArray(values)||values.length>10)throw new InputError('Los platos de prueba no son válidos.',503);
-        values.forEach((value,index)=>{const id=`${seed.id}-${course}-${index}`;if(!items[course].some(item=>item.id===id))items[course].push({id,text:value,excluded:false});});
+        if(seed.mode==='remove'){
+          const targets=values.map((value,index)=>typeof value==='string'&&typeof seed.sourceId==='string'&&/^demo-[a-z0-9-]{1,60}$/.test(seed.sourceId)?{id:`${seed.sourceId}-${course}-${index}`,text:value}:value);
+          if(targets.some(value=>!value||typeof value.id!=='string'||typeof value.text!=='string'))throw new InputError('Los ejemplos que se van a retirar no son válidos.',503);
+          if(seed.removeDefaults===true)targets.push(...itemsFromText(DEFAULT_MENUS[mealId]?.[course]??'',course));
+          items[course]=items[course].filter(item=>!targets.some(value=>value.id===item.id&&normalizedDish(value.text)===normalizedDish(item.text)));
+        }else values.forEach((value,index)=>{const id=`${seed.id}-${course}-${index}`;if(!items[course].some(item=>item.id===id))items[course].push({id,text:value,excluded:false});});
       }
-      applyAction(state,{type:'setMeal',mealId,expectedVersion:saved.version,fields:saved.fields,items},{familyId,admin:false});
+      if(JSON.stringify(items)!==JSON.stringify(saved.items))applyAction(state,{type:'setMeal',mealId,expectedVersion:saved.version,fields:saved.fields,items},{familyId,admin:false});
     }
   }
   state.testDataRuns??=[];state.testDataRuns.push(seed.id);return state;

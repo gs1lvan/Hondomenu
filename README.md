@@ -19,7 +19,7 @@ Cabecera a sangre, sin logotipo y con una ilustración distinta para cada día. 
 | 2 de enero | Desayuno del 2 de enero | Comida del 2 de enero | Cena del 2 de enero |
 | 3 de enero | Desayuno de despedida | No corresponde | No corresponde |
 
-Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: una lista de platos. Cada apartado tiene una lista editable: un plato por fila, añadir con el botón o con Intro, tachar para descartarlo (queda visible en gris), recuperar y borrar con ×. Los nueve turnos empiezan con menús editables. Cada familia puede cambiar sus platos y guardar su versión. Las elecciones anteriores y los campos vaciados expresamente se conservan.
+Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: una lista de platos. Cada apartado tiene una lista editable: un plato por fila, añadir con el botón o con Intro, tachar para descartarlo (queda visible en gris), recuperar y borrar con ×. Los apartados vacíos muestran una indicación para añadir los platos preferidos; pulsarla abre una fila editable. Los campos vaciados expresamente permanecen vacíos al volver a entrar. Cada familia puede cambiar sus platos y guardar su versión. Las elecciones anteriores y los campos vaciados expresamente se conservan.
 
 ## Estadística y votos
 
@@ -29,7 +29,7 @@ Las listas se guardan junto con los campos de texto anteriores, que se migran co
 
 ## Cargas de prueba
 
-Una carga opcional en el secreto de servidor `FAMILY_TEST_DATA` permite añadir platos de ejemplo al grupo ya configurado. Se aplica una sola vez después de un inicio de sesión válido, conserva los platos y las notas anteriores y marca cada ejemplo con el identificador de la carga. La configuración se retira al terminar. No se incluyen valores de la carga ni credenciales en el repositorio.
+Una carga opcional en el secreto de servidor `FAMILY_TEST_DATA` permite añadir platos de ejemplo al grupo ya configurado. Se aplica una sola vez después de un inicio de sesión válido, conserva los platos y las notas anteriores y marca cada ejemplo con el identificador de la carga. La configuración se retira al terminar. El modo `remove` permite retirar ejemplos identificados por su ID y su texto original, conservando los platos nuevos y los que una familia haya cambiado por otros. Al guardar se conservan los apartados vacíos y se retiran los votos a ejemplos que ya no están activos. No se incluyen valores de la carga ni credenciales en el repositorio.
 
 ## Credenciales y datos
 
