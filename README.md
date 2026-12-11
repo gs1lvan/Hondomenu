@@ -10,7 +10,7 @@ Cada familia entra escribiendo únicamente su palabra de acceso en un solo campo
 
 Cada acceso abre exclusivamente el perfil y los menús de su familia. La comprobación se hace en el servidor. No existe un selector para saltar a otra familia ni se admiten los anteriores enlaces individuales. El enlace «Estadística» del pie abre una comparativa de los menús de las cuatro familias por día y turno. Solo comparte platos; los datos personales, las notas del menú y las alergias del perfil siguen en el acceso de cada familia.
 
-Cabecera a sangre, sin logotipo y con una ilustración distinta para cada día. La imagen tiene más altura, especialmente en móvil; conserva sus proporciones y recorta los laterales para llenar la cabecera. Los días aparecen sobre la parte inferior de la imagen con fondo semitransparente. La familia y «Salir» están superpuestos en la esquina superior derecha.
+Cabecera a sangre, sin logotipo y con una ilustración distinta para cada día. La imagen tiene más altura, especialmente en móvil; conserva sus proporciones y recorta los laterales para llenar la cabecera. Los días aparecen sobre la parte inferior de la imagen con fondo semitransparente. Deslizar horizontalmente sobre la ilustración permite avanzar al día siguiente (izquierda) o volver al anterior (derecha), tanto en el menú como en Estadística; se detiene en el primer y último día y mantiene los cambios sin guardar. La familia y «Salir» están superpuestos en la esquina superior derecha.
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |

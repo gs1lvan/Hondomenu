@@ -21,6 +21,31 @@ const errorNode='<p id="form-error" class="form-error" role="alert"></p>';
 function headerDescription(){return {'31':'Nochevieja: uvas y una mesa festiva en la casa rural','1':'Año Nuevo: una comida en familia al amanecer','2':'2 de enero: cazuela, pan y un día tranquilo en el campo','3':'3 de enero: café y desayuno antes de despedirnos'}[day];}
 function headerActions(){return !state?'':`<button class="family-pill" data-do="profile" aria-label="Datos de mi familia"><span class="family-dot ${state.family.id}" aria-hidden="true"></span>${esc(state.family.name)}</button>${button('Salir','logout','btn secondary small')}`;}
 
+function selectDay(next){
+  const selected=DAYS.find(d=>d.id===next);if(!selected||next===day)return;
+  day=next;if(!selected.meals.some(([type,name])=>type===mealType&&name))mealType=selected.meals.find(([,name])=>name)[0];
+  render();
+}
+let imageGesture=null;
+document.addEventListener('pointerdown',event=>{
+  if(event.isPrimary===false){imageGesture=null;return;}
+  const art=event.target.closest('.calendar-art');if(!art||event.button!==0)return;
+  imageGesture={id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now(),width:art.getBoundingClientRect().width};
+  try{art.setPointerCapture(event.pointerId);}catch{}
+});
+document.addEventListener('pointermove',event=>{
+  if(!imageGesture||imageGesture.id!==event.pointerId)return;
+  const dx=Math.abs(event.clientX-imageGesture.x),dy=Math.abs(event.clientY-imageGesture.y);
+  if(dy>14&&dy>dx*1.1)imageGesture=null;
+});
+document.addEventListener('pointercancel',()=>{imageGesture=null;});
+document.addEventListener('pointerup',event=>{
+  const gesture=imageGesture;if(!gesture||gesture.id!==event.pointerId)return;imageGesture=null;
+  const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y,threshold=Math.min(80,Math.max(44,gesture.width*.12));
+  if(performance.now()-gesture.at>1100||Math.abs(dx)<threshold||Math.abs(dx)<Math.abs(dy)*1.35)return;
+  const index=DAYS.findIndex(d=>d.id===day),next=DAYS[index+(dx<0?1:-1)];
+  if(next)selectDay(next.id);
+});
 function illustratedHeader(){return `<header class="calendar" aria-label="Del 31 de diciembre al 3 de enero"><div class="calendar-art daily-art day-${day}" role="img" aria-label="${esc(headerDescription())}"></div>${state?`<div id="header-actions" class="hero-actions">${headerActions()}</div>`:''}<nav class="date-tabs" aria-label="Día de la estancia">${DAYS.map(d=>`<button class="date-tab ${d.id===day?'active':''}" data-do="day" data-day="${d.id}" aria-pressed="${d.id===day}" aria-label="${d.label}"><strong>${d.number}</strong><span>${d.month}</span></button>`).join('')}</nav></header>`;}
 function render(){
   app.setAttribute('aria-busy','false');
@@ -106,7 +131,7 @@ document.addEventListener('click',async event=>{
     try{const result=await request(`/api/groups/${access.roomId}/actions`,{action:{type:'voteDish',mealId:`${day}-${mealType}`,targetFamilyId:d.family,course:d.course,itemId:d.item,voted:target.getAttribute('aria-pressed')!=='true'}});accept(result);if(result.revision>=statisticsRevision){statistics=result.statistics;statisticsRevision=result.revision;}render();}
     catch(e){toast(e.message);if(e.status===409)try{await loadStatistics();}catch{}}finally{busy=false;target.disabled=false;}return;
   }
-  if(d.do==='day'){day=d.day;const available=DAYS.find(d=>d.id===day).meals;if(!available.find(([type,name])=>type===mealType&&name))mealType=available.find(([,name])=>name)[0];return render();}
+  if(d.do==='day')return selectDay(d.day);
   if(d.do==='meal'){if(!DAYS.find(d=>d.id===day).meals.some(([type,name])=>type===d.type&&name))return;mealType=d.type;return render();}
   if(d.do==='profile')return profile();
   if(d.do==='logout'){

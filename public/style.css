@@ -104,3 +104,6 @@ main{padding-top:0}
 }
 
 @media(max-width:600px){.dish-voting{flex-wrap:wrap}.vote-count{white-space:nowrap}}
+
+.calendar .calendar-art{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab}
+.calendar .calendar-art:active{cursor:grabbing}
