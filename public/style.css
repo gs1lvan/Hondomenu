@@ -28,3 +28,7 @@ main{padding-top:0}
   .family-strip{margin:21px 2px 16px}
 }
 @media(prefers-reduced-motion:reduce){.calendar .daily-art{transition:none}}
+
+.meal-tab:disabled{background:#e8ebe8;color:#969f98;opacity:1;cursor:default}
+.meal-tab:disabled>span{filter:grayscale(1);opacity:.65}
+.save-state:empty{display:none}
