@@ -21,7 +21,7 @@ test('El cuarto coche frena antes del cruce y cede el paso a toda la tercera fam
   assert.ok(stopped.yielding);assert.ok(stopped.speed<1);
   assert.equal(stopped.age,-1);
   const released=frameAt(timeline,e.yieldEnd).people.filter(p=>p.family===2);
-  assert.ok(released.every(p=>p.inside||(p.x>440&&p.y<823)));
+  assert.ok(released.every(p=>p.roadCleared));
   for(const frame of timeline.frames){
     const car=frame.cars[3];if(!car.visible||car.age>=0||car.speed<3)continue;
     for(const person of frame.people.filter(p=>p.family===2&&p.opacity>.2&&!p.inside)){
@@ -48,4 +48,24 @@ test('El perro olfatea, hace pis y llama cuando la puerta ya está cerrada; vuel
   assert.ok(frameAt(timeline,e.dogOpen+.75).house>.9);
   assert.equal(timeline.frames.at(-1).house,0);
   assert.ok(timeline.frames.at(-1).celebration);
+});
+
+
+test('Las cuatro familias se esperan fuera y se abrazan entre familias antes de entrar',()=>{
+  const {events:e}=timeline;
+  const gathered=frameAt(timeline,e.allGathered);
+  assert.ok(gathered.people.slice(0,15).every(p=>!p.inside&&p.opacity>.9));
+  assert.equal(gathered.house,0);
+  for(let i=0;i<7;i++){
+    const start=e['hug'+i+'Start'],end=e['hug'+i+'End'];
+    assert.ok(end-start>=2.5);
+    assert.ok(end<e.entryStart);
+    const guests=frameAt(timeline,(start+end)/2).people.filter(p=>p.mode==='hug'&&p.hug>.9);
+    assert.ok(new Set(guests.map(p=>p.family)).size>=2);
+  }
+  const entries=Object.entries(e).filter(([name])=>/^person.*Inside$/.test(name)).map(([,time])=>time).sort((a,b)=>a-b);
+  assert.equal(entries.length,15);
+  assert.ok(entries[0]>e.entryStart);
+  for(let i=1;i<entries.length;i++)assert.ok(entries[i]-entries[i-1]>.8,'La entrada debe ser escalonada.');
+  assert.ok(entries.at(-1)-entries[0]>24);
 });
