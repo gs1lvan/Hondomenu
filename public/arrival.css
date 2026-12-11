@@ -12,7 +12,11 @@
 .arrival-vehicle,.arrival-person,.arrival-dog,.arrival-light,.arrival-door-glow,.arrival-fire,.arrival-smoke-wisp{opacity:0}
 .arrival-person .arrival-leg{transform-box:fill-box;transform-origin:50% 0%;fill:none;stroke-width:4}
 .arrival-car{transform-origin:50% 80%}
-.arrival-car-door{transform-box:fill-box;transform-origin:0 50%}
+.arrival-door-leaf,.arrival-house-door-leaf{transform-box:view-box;transform-origin:0 0}
+.arrival-door-opening,.arrival-house-interior{opacity:0}
+.arrival-person-body{transform-origin:0 0}
+.arrival-dog-leg{transform-box:fill-box;transform-origin:50% 0%}
+.arrival-dog-tail{transform-box:view-box;transform-origin:-22px -20px}
 .arrival-fire{transform-box:fill-box;transform-origin:50% 100%}
 .arrival-smoke-wisp{transform-origin:737px 179px}
 .arrival-bottom{z-index:2;text-align:center;width:min(600px,100%);margin:0 auto;padding:10px 24px max(18px,env(safe-area-inset-bottom))}
@@ -25,8 +29,8 @@
 .arrival-intro.is-still .arrival-vehicle,.arrival-intro.is-still .arrival-light,.arrival-intro.is-still .arrival-door-glow,.arrival-intro.is-still .arrival-fire{opacity:1}
 .arrival-intro.is-still [data-car="pistacho"]{transform:translate(150px,670px)}
 .arrival-intro.is-still [data-car="gris"]{transform:translate(630px,670px)}
-.arrival-intro.is-still [data-car="blanco"]{transform:translate(155px,850px)}
-.arrival-intro.is-still [data-car="gris oscuro"]{transform:translate(630px,850px)}
+.arrival-intro.is-still [data-car="blanco"]{transform:translate(155px,815px)}
+.arrival-intro.is-still [data-car="gris oscuro"]{transform:translate(630px,815px)}
 .arrival-intro.is-still .arrival-progress{display:none}
 @media(max-width:600px){.arrival-top{padding-inline:16px}.arrival-eyebrow{font-size:.6875rem;letter-spacing:.11em}.arrival-story h1{top:12px;font-size:1.65rem}.arrival-stage{width:100%;height:auto;max-height:100%;aspect-ratio:1}.arrival-bottom{padding:8px 20px max(16px,env(safe-area-inset-bottom))}.arrival-caption{font-size:.875rem;min-height:4.5em;margin-bottom:8px}}
 @media(max-height:600px) and (min-width:601px){.arrival-top{position:absolute;inset:0 0 auto}.arrival-story h1{font-size:1.4rem;left:18px;top:75px;width:210px;transform:none;text-align:left}.arrival-bottom{position:absolute;right:10px;bottom:0;width:230px}.arrival-caption{font-size:.8rem}.arrival-stage{height:100dvh}.arrival-intro{grid-template-rows:1fr}}
