@@ -23,7 +23,7 @@ Comidas y cenas: aperitivos, primero, segundo y postre. Desayunos: una lista de 
 
 ## Estadística y votos
 
-Cada familia puede apoyar varios platos y retirar sus votos. Un mismo plato, normalizado por mayúsculas, tildes y espacios, comparte contador cuando aparece en varias familias del mismo turno y apartado; cada familia cuenta una vez. Se destacan las coincidencias entre menús y los tres platos con más apoyos del turno. Los platos tachados no admiten votos; los votos se retiran si ya no queda ninguna propuesta activa de ese plato. Cambiar de texto no traslada votos a un plato distinto.
+Cada familia puede apoyar varios platos y retirar sus votos. Un mismo plato, normalizado por mayúsculas, tildes y espacios, comparte contador cuando aparece en varias familias del mismo turno y apartado; cada familia cuenta una vez. Se destacan las coincidencias entre menús. El resumen «Más apoyados del día» muestra desayuno, comida y cena del día elegido, independientemente de la pestaña de la comparativa. Cada comida se separa en aperitivos, primeros, segundos y postres; aparecen los platos con más votos de cada apartado, incluidos todos los empatados. Los apartados sin apoyos indican «Sin votos todavía». Los platos tachados no admiten votos; los votos se retiran si ya no queda ninguna propuesta activa de ese plato. Cambiar de texto no traslada votos a un plato distinto.
 
 Las listas se guardan junto con los campos de texto anteriores, que se migran conservando los saltos de línea y los menús ya escritos. Las sesiones y la base de datos existentes se conservan.
 
