@@ -4,7 +4,7 @@
 body{overflow-x:clip}
 main{padding-top:0}
 .calendar{--hero-height:max(25vw,clamp(320px,34vw,440px));position:relative;isolation:isolate;width:100vw;height:var(--hero-height);margin-inline:calc((100% - 100vw)/2);border:0;border-radius:0;background:#f9f6ef}
-.calendar .daily-art{height:100%;aspect-ratio:auto;background-image:url('./dias-cabeceras.webp');background-size:auto 400%;background-repeat:no-repeat;transition:background-position .25s ease}
+.calendar .daily-art{height:100%;aspect-ratio:auto;background-image:url('./dias-sierra-navidad.webp');background-size:auto 400%;background-repeat:no-repeat;transition:background-position .25s ease}
 .day-31{background-position:center 0%}.day-1{background-position:center 33.333333%}.day-2{background-position:center 66.666667%}.day-3{background-position:center 100%}
 .calendar .date-tabs{position:absolute;z-index:2;bottom:18px;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 32px));margin:0;padding:5px;gap:4px;border:1px solid #ffffff99;border-radius:18px;background:#ffffffb8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 4px 24px #243b3420}
 .calendar .date-tab{min-height:66px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:8px 4px;border:0;border-radius:12px;background:transparent;color:var(--green)}
