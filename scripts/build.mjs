@@ -5,7 +5,7 @@ const model=await readFile(resolve(root,'worker/model.js'),'utf8');
 const api=(await readFile(resolve(root,'worker/api.js'),'utf8')).replace(/^import .*?;\n/gm,'');
 const auth=(await readFile(resolve(root,'worker/auth.js'),'utf8')).replace(/^import .*?;\n/gm,'');
 const assets={};
-for(const [url,file,type] of [['/','index.html','text/html'],['/style.css','style.css','text/css'],['/app.js','app.js','text/javascript'],['/arrival.js','arrival.js','text/javascript'],['/arrival.css','arrival.css','text/css'],['/config.js','config.js','text/javascript'],['/icon.svg','icon.svg','image/svg+xml']])assets[url]={body:await readFile(resolve(root,'public',file),'utf8'),type:`${type}; charset=utf-8`};
+for(const [url,file,type] of [['/','index.html','text/html'],['/style.css','style.css','text/css'],['/app.js','app.js','text/javascript'],['/arrival.js','arrival.js','text/javascript'],['/arrival-motion.js','arrival-motion.js','text/javascript'],['/arrival.css','arrival.css','text/css'],['/config.js','config.js','text/javascript'],['/icon.svg','icon.svg','image/svg+xml']])assets[url]={body:await readFile(resolve(root,'public',file),'utf8'),type:`${type}; charset=utf-8`};
 assets['/model.js']={body:model,type:'text/javascript; charset=utf-8'};
 assets['/dias-sierra-navidad.webp']={body:(await readFile(resolve(root,'public/dias-sierra-navidad.webp'))).toString('base64'),type:'image/webp',binary:true};
 assets['/llegada-casa.webp']={body:(await readFile(resolve(root,'public/llegada-casa.webp'))).toString('base64'),type:'image/webp',binary:true};

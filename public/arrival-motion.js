@@ -1,0 +1,126 @@
+// Deterministic choreography: all participants share the same clock and ground.
+export const ARRIVAL_FAMILIES=[
+  {color:'pistacho',paint:'#b8ca7c',shape:'c3-picasso',model:'Citroën C3 Picasso',park:[150,670],at:.8,people:[['adult',null,'#6a7d68'],['adult',null,'#b67b74'],['boy',13,'#7596a8'],['girl',13,'#b28bba']]},
+  {color:'gris',paint:'#a7adb5',shape:'kangoo',model:'Renault Kangoo',park:[630,670],at:6.2,people:[['adult',null,'#8e708e'],['adult',null,'#b49572'],['girl',9,'#b87c8e'],['girl',12,'#8eaaa5']]},
+  {color:'blanco',paint:'#eee9de',shape:'golf',model:'Volkswagen Golf',park:[170,790],at:12.8,people:[['adult',null,'#967866'],['adult',null,'#7e94a6'],['girl',13,'#b89b60']]},
+  {color:'gris oscuro',paint:'#555d68',shape:'xsara-picasso',model:'Citroën Xsara Picasso',park:[630,790],at:17,people:[['adult',null,'#a9917e'],['adult',null,'#9b7894'],['boy',14,'#738eaf'],['boy',19,'#7c9278']],dog:true},
+];
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+export function makePath(points){
+  const sampled=[points[0]];
+  for(let i=1;i<points.length-1;i++){
+    const [a,b,c]=[points[i-1],points[i],points[i+1]],ab=Math.hypot(b[0]-a[0],b[1]-a[1]),bc=Math.hypot(c[0]-b[0],c[1]-b[1]),r=Math.min(14,ab/3,bc/3);
+    const p=b.map((v,k)=>v-(v-a[k])*r/ab),q=b.map((v,k)=>v+(c[k]-v)*r/bc);sampled.push(p);
+    for(let n=1;n<=8;n++){const t=n/8;sampled.push(p.map((v,k)=>(1-t)**2*v+2*(1-t)*t*b[k]+t*t*q[k]));}
+  }
+  sampled.push(points.at(-1));
+  let length=0;const lengths=[0];for(let i=1;i<sampled.length;i++){length+=Math.hypot(sampled[i][0]-sampled[i-1][0],sampled[i][1]-sampled[i-1][1]);lengths.push(length);}
+  return {points:sampled,lengths,length};
+}
+export function atDistance(path,distance){
+  const d=clamp(distance,0,path.length);let lo=1,hi=path.lengths.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(path.lengths[mid]<d)lo=mid+1;else hi=mid;}
+  const [a,b]=[path.points[lo-1],path.points[lo]],span=path.lengths[lo]-path.lengths[lo-1],t=span?(d-path.lengths[lo-1])/span:0;
+  return {x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,heading:Math.atan2(b[1]-a[1],b[0]-a[0])};
+}
+export function personRoute(family,index){
+  const [x,y]=family.park,front=family.people[index][0]==='adult',exit=front||family.shape==='golf'?'front':'rear',seat=front?133:73,lane=index%2?21:-21;
+  const points=[[x+seat,y+65]];
+  if(!front&&family.shape==='golf')points.push([x+133,y+65]);
+  if(exit==='front')points.push([x+105,y+104],[x+101,y+148],[x+107,y+157]);
+  else if(family.shape==='kangoo')points.push([x+104,y+100],[x+111,y+148],[x+113,y+157]);
+  else points.push([x+51,y+105],[x+49,y+148],[x+67,y+157]);
+  if(x<500)points.push([x+230,y+157],[x+246,y+133],[x+246,y+22],[462,y+15],[520+lane,y+4]);
+  else points.push([x-43,y+157],[x-57,y+132],[x-57,y+22],[563,y+15],[520+lane,y+4]);
+  for(const py of [800,755,710,665,626])if(py<points.at(-1)[1])points.push([520+lane,py]);
+  points.push([520+lane*.65,611],[520+lane*.45,590],[520+lane*.45,578]);
+  return {exit,points,path:makePath(points)};
+}
+export function carRoute(index){
+  const common=[[-270,930],[-80,935],[45,900],[80,850]],ends=[[[100,785],[115,715],[150,670]],[[150,850],[330,850],[490,810],[620,725],[630,670]],[[170,790]],[[10,870],[200,880],[400,880],[590,850],[640,815],[630,790]]];
+  const points=index===3?[[-270,930],[-80,935],[10,900],...ends[3]]:[...common,...ends[index]];
+  const path=makePath(points);let hold=Infinity;
+  if(index===3){for(let d=0;d<path.length;d+=1){const p=atDistance(path,d);if(Math.hypot(p.x-10,p.y-870)<4){hold=d;break;}}}
+  return {path,hold};
+}
+export const personalSpace=(a,b)=>Math.abs(a.x-b.x)<32&&Math.abs(a.y-b.y)<72;
+export function doorOpen(age,kind){
+  const start=kind==='front'?.2:kind==='rear'?2.65:6.5,end=kind==='front'?7.7:kind==='rear'?8.1:10.4;
+  return clamp((age-start)/.65)*clamp((end-age)/.65);
+}
+
+export function createArrivalTimeline(){
+  const dt=.04,frames=[],events={},cars=ARRIVAL_FAMILIES.map((f,i)=>({route:carRoute(i),distance:0,speed:0,arrivedAt:null,...atDistance(carRoute(i).path,0),yielding:false}));
+  const people=ARRIVAL_FAMILIES.flatMap((f,i)=>f.people.map((_,j)=>({family:i,member:j,...personRoute(f,j),distance:0,startedAt:null,inside:false,x:f.park[0]+(j<2?133:73),y:f.park[1]+65,heading:0,mode:'waiting',opacity:0})));
+  const dog={family:3,member:4,isDog:true,exit:'boot',distance:0,startedAt:null,inside:false,x:637,y:855,heading:0,mode:'waiting',opacity:0,phase:0,phaseAt:null};
+  const dogStages=[
+    {mode:'walk',points:[[637,855],[603,890],[575,935],[720,940],[891,924]]},
+    {mode:'sniff',duration:1.6},
+    {mode:'walk',points:[[891,924],[916,875],[915,808]]},
+    {mode:'sniff',duration:1.5},
+    {mode:'pee',duration:1.8},
+    {mode:'walk',points:[[915,808],[885,760],[880,644],[612,640],[562,628],[536,613]]},
+    {mode:'wait'}, {mode:'knock',duration:1.8},
+    {mode:'enter',points:[[536,613],[532,599],[526,582]]},
+  ].map(s=>({...s,path:s.points?makePath(s.points):null}));
+  let peopleClosedAt=null,dogOpenAt=null,dogClosedAt=null,firstOpenAt=null;
+  for(let tick=0;tick<2600;tick++){
+    const time=tick*dt;
+    for(let i=0;i<cars.length;i++){
+      const car=cars[i],family=ARRIVAL_FAMILIES[i];car.yielding=false;if(time<family.at||car.arrivedAt!==null)continue;
+      const third=people.filter(p=>p.family===2),clear=third.every(p=>p.inside||(p.startedAt!==null&&p.x>440&&p.y<823));
+      const gate=i===3&&!clear?car.route.hold:Infinity,remaining=gate-car.distance;
+      let target=Math.min(108,Math.sqrt(Math.max(0,remaining)*90));
+      if(i===3&&remaining<3&&!clear){target=0;car.yielding=true;if(events.yieldStart===undefined)events.yieldStart=time;}
+      const proposedDistance=Math.min(car.route.path.length,car.distance+Math.max(0,car.speed+(target-car.speed)*Math.min(1,dt*3))*dt,gate),proposed=atDistance(car.route.path,proposedDistance);
+      const occupied=people.some(p=>p.opacity>.2&&!p.inside&&p.x>proposed.x-28&&p.x<proposed.x+232&&Math.abs(p.y-(proposed.y+100))<59);
+      if(occupied){target=0;car.yielding=true;}else{car.distance=proposedDistance;Object.assign(car,proposed);}
+      car.speed+=(target-car.speed)*Math.min(1,dt*3);
+      if(i===3&&clear&&events.yieldStart!==undefined&&events.yieldEnd===undefined)events.yieldEnd=time;
+      if(car.distance>=car.route.path.length-.1){car.arrivedAt=time;car.speed=0;events['car'+i+'Parked']=time;}
+    }
+    for(const person of people){
+      const car=cars[person.family];if(car.arrivedAt===null||person.inside)continue;
+      const due=car.arrivedAt+.95+person.member*1.7;if(time<due)continue;
+      if(person.startedAt===null){if(people.some(p=>p!==person&&p.opacity>.2&&!p.inside&&personalSpace(person,p)))continue;person.startedAt=time;person.mode='walk';}
+      const next=Math.min(person.path.length,person.distance+77*dt),pose=atDistance(person.path,next);
+      const blocked=people.some(other=>{
+        if(other===person||other.opacity<=.3||other.inside)return false;
+        const corridor=person.x>470&&person.x<565&&person.y<850&&person.distance>220;
+        const ahead=corridor?(other.y<person.y-12||(Math.abs(other.y-person.y)<=12&&other.startedAt<=person.startedAt)):other.startedAt<=person.startedAt;
+        if(!ahead)return false;
+        const future=atDistance(other.path,Math.min(other.path.length,other.distance+58));
+        return (corridor?[other,future]:[other]).some(p=>personalSpace(pose,p)&&Math.hypot(pose.x-p.x,pose.y-p.y)<Math.hypot(person.x-p.x,person.y-p.y));
+      });
+      if(!blocked){person.distance=next;Object.assign(person,pose);}
+      person.opacity=clamp(person.distance/12)*clamp((person.path.length-person.distance)/10);
+      if(person.path.length-person.distance<105&&firstOpenAt===null){firstOpenAt=time;events.peopleOpen=time;}
+      if(person.distance>=person.path.length-.1){person.inside=true;person.opacity=0;person.mode='inside';events['person'+person.family+'-'+person.member+'Inside']=time;}
+    }
+    if(people.every(p=>p.inside)&&peopleClosedAt===null){events.peopleInside=time;peopleClosedAt=time+1.35;events.peopleClosed=peopleClosedAt;}
+    if(cars[3].arrivedAt!==null&&time>=cars[3].arrivedAt+7.5&&!dog.inside){
+      if(dog.startedAt===null){dog.startedAt=time;dog.phaseAt=time;events.dogOut=time;}
+      const stage=dogStages[dog.phase];dog.mode=stage.mode;
+      if(stage.path){
+        const next=Math.min(stage.path.length,dog.distance+(stage.mode==='enter'?37:98)*dt),pose=atDistance(stage.path,next);
+        if(!people.some(p=>p.opacity>.3&&!p.inside&&personalSpace(pose,p))){dog.distance=next;Object.assign(dog,pose);}
+        if(dog.distance>=stage.path.length-.1){dog.phase++;dog.distance=0;dog.phaseAt=time;if(dog.phase===dogStages.length){dog.inside=true;dog.mode='inside';dog.opacity=0;events.dogInside=time;dogClosedAt=time+1.2;events.dogClosed=dogClosedAt;}}
+      }else if(stage.mode==='wait'){
+        if(peopleClosedAt!==null&&time>peopleClosedAt+.8){dog.phase++;dog.phaseAt=time;events.dogKnock=time;dogOpenAt=time+1.8;events.dogOpen=dogOpenAt;}
+      }else if(time-dog.phaseAt>=stage.duration){
+        events[stage.mode==='pee'?'dogPeed':stage.mode==='knock'?'dogKnocked':'dogSniffed']=time;dog.phase++;dog.distance=0;dog.phaseAt=time;
+        if(stage.mode==='knock')dog.phaseAt=time+.65;
+      }
+      if(dog.mode==='enter'&&dogOpenAt!==null&&time<dogOpenAt+.7)dog.distance=0;
+      if(!dog.inside)dog.opacity=clamp((time-dog.startedAt)/.3);
+    }
+    let house=firstOpenAt===null?0:clamp((time-firstOpenAt)/.65);
+    if(peopleClosedAt!==null)house*=clamp((peopleClosedAt-time)/.65);
+    if(dogOpenAt!==null)house=Math.max(house,clamp((time-dogOpenAt)/.65)*(dogClosedAt===null?1:clamp((dogClosedAt-time)/.65)));
+    frames.push({time,house,celebration:peopleClosedAt!==null&&time>peopleClosedAt,cars:cars.map(c=>({x:c.x,y:c.y,heading:c.heading,speed:c.speed,yielding:c.yielding,visible:time>=ARRIVAL_FAMILIES[cars.indexOf(c)].at,age:c.arrivedAt===null?-1:time-c.arrivedAt})),people:[...people,dog].map(p=>({x:p.x,y:p.y,heading:p.heading,opacity:p.opacity,mode:p.mode,inside:p.inside,family:p.family,member:p.member,exit:p.exit,distance:p.distance})),knocking:dog.mode==='knock'});
+    if(dogClosedAt!==null&&time>dogClosedAt+3.1){events.finish=time;break;}
+  }
+  if(!events.finish)throw new Error('La llegada no ha terminado: hay un recorrido bloqueado.');
+  return {frames,events,duration:events.finish,step:dt};
+}
+export function frameAt(timeline,seconds){return timeline.frames[Math.min(timeline.frames.length-1,Math.max(0,Math.round(seconds/timeline.step)))];}

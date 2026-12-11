@@ -1,42 +1,11 @@
-// A small cut-paper Christmas story. The menu remains independent of its timeline.
-export const ARRIVAL_FAMILIES = [
-  {color:'pistacho',paint:'#b8ca7c',shape:'c3-picasso',model:'Citroën C3 Picasso',park:[150,670],at:2000,people:[['adult',null,'#6a7d68'],['adult',null,'#b67b74'],['boy',13,'#7596a8'],['girl',13,'#b28bba']]},
-  {color:'gris',paint:'#a7adb5',shape:'kangoo',model:'Renault Kangoo',park:[630,670],at:5100,people:[['adult',null,'#8e708e'],['adult',null,'#b49572'],['girl',9,'#b87c8e'],['girl',12,'#8eaaa5']]},
-  {color:'blanco',paint:'#eee9de',shape:'golf',model:'Volkswagen Golf',park:[155,815],at:8200,people:[['adult',null,'#967866'],['adult',null,'#7e94a6'],['girl',13,'#b89b60']]},
-  {color:'gris oscuro',paint:'#555d68',shape:'xsara-picasso',model:'Citroën Xsara Picasso',park:[630,815],at:11300,people:[['adult',null,'#a9917e'],['adult',null,'#9b7894'],['boy',14,'#738eaf'],['boy',19,'#7c9278']],dog:true},
-];
-const SEEN='hondomenu-llegada-navidad-v1';
+import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,doorOpen,carRoute} from './arrival-motion.js';
+export {ARRIVAL_FAMILIES} from './arrival-motion.js';
+const SEEN='hondomenu-llegada-navidad-v2';
 let activeIntro=null;
-
-// Feet travel outside the parked cars and then follow the shared stone path.
-function roundedRoute(points){
-  let d=`M${points[0].join(' ')}`;
-  for(let i=1;i<points.length-1;i++){
-    const [a,b,c]=[points[i-1],points[i],points[i+1]],ab=Math.hypot(b[0]-a[0],b[1]-a[1]),bc=Math.hypot(c[0]-b[0],c[1]-b[1]);
-    const radius=Math.min(11,ab/3,bc/3),before=b.map((v,k)=>v-(v-a[k])*radius/ab),after=b.map((v,k)=>v+(c[k]-v)*radius/bc);
-    d+=`L${before.join(' ')}Q${b.join(' ')} ${after.join(' ')}`;
-  }
-  return d+`L${points.at(-1).join(' ')}`;
-}
-export function buildArrivalRoute(family,index){
-  const [x,y]=family.park,isDog=index>=family.people.length,front=!isDog&&family.people[index][0]==='adult',threeDoor=family.shape==='golf';
-  const exit=isDog?'boot':front||threeDoor?'front':'rear',seat=front?133:73,doorX=exit==='front'?133:73;
-  const points=isDog?[[x+7,y+65],[x-24,y+82],[x-46,y+116]]:[[x+seat,y+65],[x+doorX,y+87],[x+doorX+4,y+123]];
-  if(x<500){points.push([x+231,y+128],[x+246,y+108],[x+246,y+22],[462,y+15],[510,y+7]);}
-  else{if(!isDog)points.push([x-43,y+128]);points.push([x-55,y+108],[x-55,y+22],[554,y+15],[532,y+7]);}
-  const joinY=points.at(-1)[1];
-  points.push(...[[513,800],[505,755],[511,710],[519,665],[520,626]].filter(([,py])=>py<joinY),[520,593],[520,584]);
-  const distance=points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0);
-  const delay=family.at+1850+(isDog?2400:front?700+index*400:1500+(index-2)*400);
-  return {exit,isDog,points,path:roundedRoute(points),delay,duration:Math.round(Math.max(6400,distance*12))};
-}
-const ARRIVAL_PLANS=ARRIVAL_FAMILIES.map(f=>Array.from({length:f.people.length+(f.dog?1:0)},(_,i)=>buildArrivalRoute(f,i)));
-const EVERYONE_INSIDE=Math.max(...ARRIVAL_PLANS.flat().map(p=>p.delay+p.duration));
-export const ARRIVAL_DURATION=EVERYONE_INSIDE+4500;
 function pivotMatrix(a,b,c,d,x,y){return `matrix(${a},${b},${c},${d},${x-a*x-c*y},${y-b*x-d*y})`;}
 function footpath(){
   return `<g class="arrival-footpath" stroke-linecap="round" stroke-linejoin="round"><path d="M501 610C508 665 484 715 480 770S499 895 469 1000L570 1000C584 900 542 836 552 770S545 665 540 610Z" fill="#b7aea0" fill-opacity=".24" stroke="#5d6267" stroke-opacity=".45" stroke-width="2"/>
-  ${[670,815].flatMap(y=>[
+  ${[670,790].flatMap(y=>[
     `<path d="M390 ${y+128}Q380 ${y+70} 405 ${y+24}Q438 ${y+3} 515 ${y+9}"/>`,
     `<path d="M581 ${y+128}Q567 ${y+68} 577 ${y+24}L532 ${y+9}"/>`
   ]).map(d=>`<g fill="none" stroke="#9b9c96" stroke-opacity=".25" stroke-width="19">${d}</g>`).join('')}
@@ -46,9 +15,9 @@ function footpath(){
 function person(kind,age,coat,index){
   const adult=kind==='adult'||age>=18,height=adult?103:age<=9?74:88;
   const hair=(kind==='girl'||kind==='adult'&&index===1)?'<path d="M-14-89Q-22-70-17-63L-10-71M12-89Q23-75 18-61L10-72" fill="#372e32"/>':'';
-  return `<g class="arrival-person" data-kind="${kind}" data-age="${age??''}"><g class="arrival-person-body" transform="scale(${height/103})"><ellipse cy="2" rx="17" ry="4" fill="#111c2c" opacity=".28"/><g class="arrival-leg left"><path d="M-6-30-8-3-15 0"/></g><g class="arrival-leg right"><path d="M6-30 9-3 16 0"/></g><path d="M-10-71-17-30Q0-25 16-31L10-71Z" fill="${coat}"/><path d="M-4-70 2-34M-11-62 11-61M-13-52 13-51" fill="none" stroke="#e9ddc9" stroke-width="2" opacity=".45"/><path class="arrival-arm" d="M-12-66-22-42M12-66 23-45" fill="none"/><path d="M-3-76-3-69 4-68 4-76" fill="#d5b9a0"/>${hair}<ellipse cy="-86" rx="12" ry="17" fill="#e6ccb2"/><path d="M-12-90Q-9-112 12-96L13-86Q6-94-1-93L-6-83Z" fill="${index%2?'#665047':'#39333a'}"/><ellipse cx="-4" cy="-86" rx="2.8" ry="4.2" fill="#f8edda" stroke-width="1"/><ellipse cx="5" cy="-85" rx="2.8" ry="4.2" fill="#f8edda" stroke-width="1"/><path d="M-4-85v2M5-84v2M-2-77q4 3 7-1" fill="none" stroke-width="1.3"/>${age!==null&&age<=14?`<path d="M-12-98Q0-110 12-97L12-92-12-93Z" fill="${coat}"/><circle cy="-106" r="4" fill="#e4d7c8"/>`:''}<path d="M-12-71Q-3-65 12-72L10-66-1-65-5-51-10-53-7-67Z" fill="${index%2?'#beaf84':'#a44f59'}" stroke-width="1.5"/></g></g>`;
+  return `<g class="arrival-person" data-kind="${kind}" data-age="${age??''}"><g class="arrival-person-body" transform="scale(${height/103})"><ellipse cy="2" rx="17" ry="4" fill="#111c2c" opacity=".28"/><g class="arrival-leg left"><path d="M-6-30-8-3-15 0"/></g><g class="arrival-leg right"><path d="M6-30 9-3 16 0"/></g><path d="M-10-71-17-30Q0-25 16-31L10-71Z" fill="${coat}"/><path d="M-4-70 2-34M-11-62 11-61M-13-52 13-51" fill="none" stroke="#e9ddc9" stroke-width="2" opacity=".45"/><path class="arrival-arm" d="M-12-66-22-42M12-66 23-45" fill="none"/><path d="M-3-76-3-69 4-68 4-76" fill="#d5b9a0"/>${hair}<ellipse cy="-86" rx="12" ry="17" fill="#e6ccb2"/><path d="M-12-90Q-9-112 12-96L13-86Q6-94-1-93L-6-83Z" fill="${index%2?'#665047':'#39333a'}"/><g class="arrival-face"><ellipse cx="-4" cy="-86" rx="2.8" ry="4.2" fill="#f8edda" stroke-width="1"/><ellipse cx="5" cy="-85" rx="2.8" ry="4.2" fill="#f8edda" stroke-width="1"/><path d="M-4-85v2M5-84v2M-2-77q4 3 7-1" fill="none" stroke-width="1.3"/></g><g class="arrival-back-hair" opacity="0"><ellipse cy="-86" rx="11" ry="15" fill="#53433e"/><path d="M-5-95-7-78M3-98 5-80" stroke="#77614d" stroke-width="1.3" fill="none"/></g>${age!==null&&age<=14?`<path d="M-12-98Q0-110 12-97L12-92-12-93Z" fill="${coat}"/><circle cy="-106" r="4" fill="#e4d7c8"/>`:''}<path d="M-12-71Q-3-65 12-72L10-66-1-65-5-51-10-53-7-67Z" fill="${index%2?'#beaf84':'#a44f59'}" stroke-width="1.5"/></g></g>`;
 }
-function dog(){return `<g class="arrival-dog" data-kind="podenco"><g class="arrival-dog-body"><ellipse cx="-3" cy="2" rx="27" ry="4" fill="#111c2c" opacity=".25"/><path class="arrival-dog-tail" d="M-22-20Q-34-36-38-31" fill="none"/>${[-17,-8,14,21].map((x,i)=>`<g class="arrival-dog-leg"><path d="M${x} -21 ${x+(i%2?4:-3)} 0" fill="none"/></g>`).join('')}<path d="M-22-27Q-3-38 20-30L27-40 39-39 47-31 34-27 24-18Q0-12-22-20Z" fill="#b9784a"/><path d="M26-39 24-65Q35-66 34-41M35-39 39-62Q47-60 42-36" fill="#c68c5e"/><path d="M-6-30 3-32 8-20-2-17Z" fill="#ead4bb" stroke="none"/><circle cx="36" cy="-35" r="2" fill="#f7ead5" stroke-width="1"/><circle cx="46" cy="-31" r="2" fill="#202535"/><path d="M25-35 22-24" stroke="#9b3d4c" stroke-width="3"/></g></g>`;}
+function dog(){return `<g class="arrival-dog" data-kind="podenco"><g class="arrival-dog-body"><ellipse cx="-3" cy="2" rx="27" ry="4" fill="#111c2c" opacity=".23"/><path class="arrival-dog-tail" d="M-22-20Q-34-36-38-31" fill="none"/>${[-17,-8,14,21].map((x,i)=>`<g class="arrival-dog-leg" data-leg="${i}"><path d="M${x} -21 ${x+(i%2?4:-3)} 0" fill="none"/></g>`).join('')}<path d="M-22-27Q-3-38 20-30L25-19Q0-12-22-20Z" fill="#b9784a"/><path d="M-6-30 3-32 8-20-2-17Z" fill="#ead4bb" stroke="none"/><g class="arrival-dog-head"><path d="M19-29 27-40 39-39 47-31 34-27 24-18Z" fill="#b9784a"/><path d="M26-39 24-65Q35-66 34-41M35-39 39-62Q47-60 42-36" fill="#c68c5e"/><circle cx="36" cy="-35" r="2" fill="#f7ead5" stroke-width="1"/><circle cx="46" cy="-31" r="2" fill="#202535"/></g><path d="M25-35 22-24" stroke="#9b3d4c" stroke-width="3"/><path class="arrival-dog-pee" d="M-9-15Q-23-19-28-2" fill="none" stroke="#c6b36a" stroke-width="1.6" opacity="0"/></g></g>`;}
 // Distinct silhouettes follow the four family car reference photos.
 const CAR_DRAWINGS={
   'c3-picasso':{
@@ -97,95 +66,123 @@ function houseDoor(){return `<g class="arrival-house-entrance"><path d="M479 594
 
 function car(family){
   const drawing=CAR_DRAWINGS[family.shape];
-  return `<g class="arrival-vehicle" data-car="${family.color}" data-shape="${family.shape}" data-model="${family.model}"><g class="arrival-car"><ellipse cx="99" cy="97" rx="107" ry="12" fill="#101b2c" opacity=".45"/><path d="${drawing.body}" fill="${family.paint}"/><path d="${drawing.windows}" fill="#293b50" stroke-width="2.5"/>${drawing.details}${carDoors(family)}${drawing.wheels.map(x=>`<g class="arrival-wheel"><circle cx="${x}" cy="84" r="${drawing.radius+2}" fill="#252a35"/><circle cx="${x}" cy="84" r="${drawing.radius-7}" fill="#9ba5ac"/><circle cx="${x}" cy="84" r="3" fill="#52606b" stroke-width="1"/><path d="M${x-8} 84h16M${x} 76v16M${x-6} 78l12 12M${x-6} 90l12-12" stroke="#d4d7cf" stroke-width="1.5"/></g>`).join('')}<path d="M13 83h5M181 84h17" fill="none" stroke="#a7b0b0" stroke-width="2"/></g></g>`;
+  return `<g class="arrival-vehicle" data-car="${family.color}" data-shape="${family.shape}" data-model="${family.model}"><g class="arrival-car"><ellipse cx="99" cy="97" rx="107" ry="12" fill="#101b2c" opacity=".45"/><path d="${drawing.body}" fill="${family.paint}"/><path d="${drawing.windows}" fill="#293b50" stroke-width="2.5"/>${drawing.details}${carDoors(family)}${drawing.wheels.map(x=>`<g class="arrival-wheel"><circle cx="${x}" cy="84" r="${drawing.radius+2}" fill="#252a35"/><circle cx="${x}" cy="84" r="${drawing.radius-7}" fill="#9ba5ac"/><circle cx="${x}" cy="84" r="3" fill="#52606b" stroke-width="1"/><path d="M${x-8} 84h16M${x} 76v16M${x-6} 78l12 12M${x-6} 90l12-12" stroke="#d4d7cf" stroke-width="1.5"/></g>`).join('')}<circle class="arrival-brake-light" cx="9" cy="61" r="4" fill="#d06559" stroke="none"/><path d="M13 83h5M181 84h17" fill="none" stroke="#a7b0b0" stroke-width="2"/></g></g>`;
 }
+function iParty(x,y,w,h){
+  if(y<495||w<30)return '';
+  const id=`arrival-pane-${x}-${y}`,tree=x+w*.76;
+  return `<defs><clipPath id="${id}"><path d="M${x} ${y+6}Q${x+w/2} ${y-7} ${x+w} ${y+6}V${y+h}H${x}Z"/></clipPath></defs><g class="arrival-window-party" clip-path="url(#${id})" opacity="0"><path d="M${tree} ${y+15}l-9 22h5l-8 15h24l-8-15h5Z" fill="#4d714e" opacity=".65"/><g class="arrival-window-shadow" fill="#493e44" opacity=".35"><ellipse cx="${x+w*.31}" cy="${y+h*.51}" rx="4" ry="6"/><path d="M${x+w*.31-3} ${y+h*.51+5}l-4 23h15l-4-23Z"/></g>${['#df4f62','#d5ac49','#4f9faf','#67ac75'].map((color,j)=>`<circle class="arrival-festive-bulb" cx="${x+5+j*(w-10)/3}" cy="${y+15+(j%2)*6}" r="2.3" fill="${color}"/>`).join('')}</g>`;
+}
+function approachRoad(){return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${[0,1,2,3].map(i=>{const p=carRoute(i).path.points;const d=p.map((v,j)=>`${j?'L':'M'}${v[0]+100} ${v[1]+100}`).join('');return `<path d="${d}" stroke="#444b50" stroke-opacity=".2" stroke-width="86"/><path d="${d}" stroke="#a89a87" stroke-opacity=".2" stroke-width="76"/>`;}).join('')}</g>`;}
 // Matches the illustrated lodge; kept separate so the house can come to life.
 function houseLights(){
   const windows=[[96,503,32,55],[189,505,36,64],[239,500,58,70],[307,509,34,60],[673,504,33,61],[714,499,47,67],[773,510,21,55],[818,502,19,55],[203,375,45,38],[265,375,42,38],[368,380,27,44],[462,344,32,55],[508,335,43,57],[567,346,32,53],[657,382,24,44],[719,384,28,37],[758,387,27,35],[369,291,22,25],[692,299,19,19]];
-  return `<g class="arrival-window-lights">${windows.map(([x,y,w,h])=>`<g class="arrival-light"><path d="M${x} ${y+6}Q${x+w/2} ${y-7} ${x+w} ${y+6}V${y+h}H${x}Z" fill="#ffd18b" stroke="#554249" stroke-width="2"/><path d="M${x+w/2} ${y}V${y+h}M${x} ${y+h*.45}H${x+w}" fill="none" stroke="#69514c" stroke-width="3"/></g>`).join('')}</g>
+  return `<g class="arrival-window-lights">${windows.map(([x,y,w,h])=>`<g class="arrival-light"><path d="M${x} ${y+6}Q${x+w/2} ${y-7} ${x+w} ${y+6}V${y+h}H${x}Z" fill="#ffd18b" stroke="#554249" stroke-width="2"/>${iParty(x,y,w,h)}<path d="M${x+w/2} ${y}V${y+h}M${x} ${y+h*.45}H${x+w}" fill="none" stroke="#69514c" stroke-width="3"/></g>`).join('')}</g>
   <g class="arrival-door-glow"><path d="M479 595 561 595 613 685 423 685Z" fill="url(#arrival-door-light)"/></g>
   <g transform="translate(737 546)"><g class="arrival-fire"><path d="M-15 17Q-24 0-10-10L-6-25Q9-11 7-2L14-9Q29 15 9 21Z" fill="#ed9251"/><path d="M-5 18Q-11 8-2-4Q7 3 9 14Z" fill="#ffdf92"/></g></g>
   <g class="arrival-smoke" fill="#d7d4d0">${[0,1,2,3,4].map(i=>`<path class="arrival-smoke-wisp" data-wisp="${i}" d="M730 179Q711 162 732 147T731 117Q709 102 732 83Q765 104 748 126T755 160Q762 181 738 185Z"/>`).join('')}</g>`;
 }
-function artwork(){return `<svg class="arrival-scene" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false"><defs><linearGradient id="arrival-door-light" x2="0" y2="1"><stop stop-color="#f9c77a" stop-opacity=".6"/><stop offset="1" stop-color="#f9c77a" stop-opacity="0"/></linearGradient><filter id="arrival-soft-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs><g class="arrival-camera"><image href="./llegada-casa.webp" width="1000" height="1000"/>${footpath()}${houseLights()}<g class="arrival-cast" stroke="#26303e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${ARRIVAL_FAMILIES.map(car).join('')}${ARRIVAL_FAMILIES.map((f,i)=>`<g data-family="${i}">${f.people.map((p,j)=>person(...p,j)).join('')}${f.dog?dog():''}</g>`).join('')}</g>${houseDoor()}</g></svg>`;}
+function artwork(){return `<svg class="arrival-scene" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false"><defs><clipPath id="arrival-stage-clip"><rect width="1000" height="1000"/></clipPath><linearGradient id="arrival-door-light" x2="0" y2="1"><stop stop-color="#f9c77a" stop-opacity=".6"/><stop offset="1" stop-color="#f9c77a" stop-opacity="0"/></linearGradient><filter id="arrival-soft-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter></defs><g class="arrival-camera" clip-path="url(#arrival-stage-clip)"><image data-src="./llegada-casa.webp" width="1000" height="1000"/>${approachRoad()}${footpath()}${houseLights()}${houseDoor()}<g class="arrival-cast" stroke="#30323a" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">${ARRIVAL_FAMILIES.map(car).join('')}${ARRIVAL_FAMILIES.map((f,i)=>`<g data-family="${i}">${f.people.map((p,j)=>person(...p,j)).join('')}${f.dog?dog():''}</g>`).join('')}</g><g class="arrival-knock" opacity="0" fill="none" stroke="#e7d2ab" stroke-width="2"><path d="M545 560q6 4 0 8M551 556q11 8 0 16"/></g></g></svg>`;}
+
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const svgGroup=()=>document.createElementNS('http://www.w3.org/2000/svg','g');
+function prepareScene(root){
+  const world=root.querySelector('.arrival-cast'),entities=[],cars=[...world.querySelectorAll('.arrival-vehicle')];
+  const doors=cars.map((car,family)=>[...car.querySelectorAll('.arrival-car-door')].map(assembly=>{
+    const kind=assembly.dataset.door,opening=assembly.querySelector('.arrival-door-opening'),leaf=assembly.querySelector('.arrival-door-leaf'),node=svgGroup();
+    assembly.before(opening);node.classList.add('arrival-door-entity');node.dataset.family=family;node.dataset.door=kind;node.append(leaf);assembly.remove();world.append(node);entities.push({node,depth:0});
+    return {node,leaf,opening,kind,spec:CAR_ACCESS[ARRIVAL_FAMILIES[family].shape][kind]};
+  }));
+  const people=ARRIVAL_FAMILIES.flatMap((f,i)=>{
+    const group=world.querySelector(`[data-family="${i}"]`),nodes=[...group.children];
+    nodes.forEach((node,j)=>{node.dataset.family=i;node.dataset.member=j;world.append(node);});group.remove();return nodes;
+  });
+  // The dog is last in this array, matching the choreography snapshots.
+  const front=svgGroup(),leaf=root.querySelector('.arrival-house-door-leaf'),entrance=root.querySelector('.arrival-house-entrance'),frame=entrance.lastElementChild;
+  front.classList.add('arrival-house-front');front.append(leaf,frame);world.append(front);
+  [...cars,...people].forEach(node=>entities.push({node,depth:0}));entities.push({node:front,depth:595});
+  return {world,entities,cars,doors,people,front,houseLeaf:leaf,entrance,interior:root.querySelector('.arrival-house-interior'),glow:root.querySelector('.arrival-door-glow'),lights:[...root.querySelectorAll('.arrival-light')],parties:[...root.querySelectorAll('.arrival-window-party')],shadows:[...root.querySelectorAll('.arrival-window-shadow')],bulbs:[...root.querySelectorAll('.arrival-festive-bulb')],fire:root.querySelector('.arrival-fire'),smoke:[...root.querySelectorAll('.arrival-smoke-wisp')],knock:root.querySelector('.arrival-knock'),camera:root.querySelector('.arrival-camera'),order:''};
+}
+function drawScene(scene,timeline,time,still=false){
+  const a=frameAt(timeline,time),b=frameAt(timeline,time+timeline.step),mix=clamp((time-a.time)/timeline.step),lerp=(x,y)=>x+(y-x)*mix;
+  const depth=new Map(),event=timeline.events;
+  scene.cars.forEach((node,i)=>{
+    const car=a.cars[i],next=b.cars[i],x=lerp(car.x,next.x),y=lerp(car.y,next.y),angle=car.age>=0?0:clamp(car.heading*180/Math.PI,-24,24);
+    node.setAttribute('transform',`translate(${x} ${y}) rotate(${angle} 100 90)`);node.style.opacity=car.visible?'1':'0';node.dataset.traffic=car.yielding?'yielding':car.age>=0?'parked':'driving';depth.set(node,y+102);
+    node.querySelector('.arrival-brake-light').setAttribute('fill',car.yielding?'#ff785f':'#a54c4e');
+    node.querySelectorAll('.arrival-wheel').forEach(w=>{const cx=w.querySelector('circle').getAttribute('cx');w.setAttribute('transform',`rotate(${car.age<0?time*car.speed*2:0} ${cx} 84)`);});
+    scene.doors[i].forEach(door=>{
+      const open=still?0:doorOpen(car.age,door.kind);door.node.style.opacity=car.visible&&open>.001?'1':'0';door.node.setAttribute('transform',`translate(${x} ${y}) rotate(${angle} 100 90)`);door.node.dataset.state=open>.8?'open':open>0?'moving':'closed';door.opening.style.opacity=open;
+      const [hx,hy]=door.spec.hinge;
+      const transform=door.kind==='rear'&&CAR_ACCESS[ARRIVAL_FAMILIES[i].shape].sliding?`translate(${-35*open} 2)`:
+        door.kind==='boot'?`translate(${hx} ${hy}) rotate(${78*open}) translate(${-hx} ${-hy})`:pivotMatrix(1-.52*open,-.52*open,0,1,hx,hy);
+      door.leaf.setAttribute('transform',transform);depth.set(door.node,y+131+open*12);
+    });
+  });
+  scene.people.forEach((node,i)=>{
+    const p=a.people[i],q=b.people[i],x=lerp(p.x,q.x),y=lerp(p.y,q.y),dog=p.exit==='boot',scale=clamp(.57+(y-584)*.00082,.56,.9),walking=p.mode==='walk'||p.mode==='enter',facing=Math.cos(p.heading)<-.25?-1:1;
+    node.style.opacity=p.opacity;node.setAttribute('transform',`translate(${x} ${y}) scale(${scale*facing} ${scale})`);node.dataset.exit=p.exit;node.dataset.phase=p.mode;
+    const car=a.cars[p.family];depth.set(node,p.distance<78&&p.mode==='walk'?car.y+105:y);
+    if(dog){
+      node.querySelectorAll('.arrival-dog-leg').forEach((leg,j)=>{
+        let angle=walking?Math.sin(time*16+j%2*Math.PI)*16:0;
+        if(p.mode==='pee'&&j===0)angle=-68;if(p.mode==='knock'&&j===3)angle=-45+Math.sin(time*13)*20;
+        const px=[-17,-8,14,21][j];leg.setAttribute('transform',`translate(${px} -21) rotate(${angle}) translate(${-px} 21)`);
+      });
+      node.querySelector('.arrival-dog-head').setAttribute('transform',`rotate(${p.mode==='sniff'?28+Math.sin(time*5)*5:0} 23 -30)`);
+      node.querySelector('.arrival-dog-tail').setAttribute('transform',`rotate(${Math.sin(time*7)*11} -22 -20)`);
+      node.querySelector('.arrival-dog-pee').style.opacity=p.mode==='pee'?.65:0;
+    }else{
+      node.querySelectorAll('.arrival-leg').forEach((leg,j)=>leg.setAttribute('transform',`rotate(${walking?Math.sin(time*13+j*Math.PI)*14:0} ${j?6:-6} -30)`));
+      const back=Math.sin(p.heading)<-.4;node.querySelector('.arrival-face').style.opacity=back?0:1;node.querySelector('.arrival-back-hair').style.opacity=back?1:0;
+      const body=node.querySelector('.arrival-person-body'),age=node.dataset.age,height=node.dataset.kind==='adult'||Number(age)>=18?103:Number(age)<=9?74:88;
+      body.setAttribute('transform',`translate(0 ${walking?Math.sin(time*26)*1.3:0}) scale(${height/103})`);
+    }
+  });
+  scene.entities.forEach(e=>e.depth=depth.get(e.node)??595);
+  const ordered=[...scene.entities].sort((x,y)=>x.depth-y.depth),order=ordered.map(e=>scene.entities.indexOf(e)).join(',');
+  if(order!==scene.order){for(const e of ordered)scene.world.append(e.node);scene.order=order;}
+  const open=a.house;scene.entrance.dataset.state=open>.9?'open':open>.05?'moving':'closed';scene.interior.style.opacity=open;
+  scene.houseLeaf.setAttribute('transform',pivotMatrix(1-.86*open,.035*open,0,1,481,530));
+  scene.glow.style.opacity=open*.65;scene.knock.style.opacity=a.knocking?.6+Math.sin(time*12)*.3:0;
+  scene.lights.forEach((light,i)=>light.style.opacity=.86*clamp((time-event['person0-0Inside']-i*.23)/1.2));
+  scene.parties.forEach(p=>p.style.opacity=a.celebration?1:0);
+  scene.shadows.forEach((shadow,i)=>shadow.setAttribute('transform',`translate(${still?0:Math.sin(time*.7+i*2)*4} 0)`));
+  scene.bulbs.forEach((bulb,i)=>bulb.style.opacity=still?.8:.35+.65*(.5+.5*Math.sin(time*2+i*1.7)));
+  const warm=clamp((time-event.peopleInside-.3)/1.2);scene.fire.style.opacity=warm;scene.fire.setAttribute('transform',`scale(${.97+Math.sin(time*8)*.025} ${1+Math.sin(time*9)*.04})`);
+  scene.smoke.forEach((wisp,i)=>{const u=(time*.25+i*.2)%1;wisp.style.opacity=warm*Math.sin(u*Math.PI)*.3;wisp.setAttribute('transform',`translate(${-35*u} ${-135*u})`);});
+  scene.camera.setAttribute('transform',`translate(500 550) scale(${.965+.035*clamp(time/8)}) translate(-500 -550)`);
+  return a;
+}
 
 export function playArrivalIntro({replay=false}={}){
   if(activeIntro)return activeIntro;
   try{if(!replay&&sessionStorage.getItem(SEEN))return Promise.resolve();}catch{}
   activeIntro=new Promise(resolve=>{
     const app=document.querySelector('#app'),previousFocus=document.activeElement,root=document.createElement('section');
-    root.className='arrival-intro';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','arrival-title');root.setAttribute('aria-describedby','arrival-description');
-    root.innerHTML=`<div class="arrival-top"><p class="arrival-eyebrow">Navidad en la sierra</p><button class="arrival-skip" type="button">Saltar</button></div><div class="arrival-story"><h1 id="arrival-title">Todos los caminos<br>nos traen a casa.</h1><p id="arrival-description" class="arrival-sr">Las familias llegan a una casa rural navideña de la sierra de Madrid. La casa se ilumina y la chimenea se enciende.</p><div class="arrival-stage">${artwork()}</div></div><div class="arrival-bottom"><p class="arrival-caption" role="status" aria-live="polite">Nuestra Navidad empieza aquí.</p><div class="arrival-progress" aria-hidden="true"><span></span></div><button class="arrival-enter" type="button">Entrar en HondoMenú</button></div>`;
+    root.className='arrival-intro';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Llegada navideña a la casa rural');
+    root.innerHTML=`<div class="arrival-stage">${artwork()}</div><div class="arrival-controls"><div class="arrival-progress" aria-hidden="true"><span></span></div><button class="arrival-enter" type="button">Entrar en HondoMenú</button></div>`;
     document.body.append(root);app.inert=true;document.body.classList.add('arrival-playing');
-    const skip=root.querySelector('.arrival-skip'),enter=root.querySelector('.arrival-enter'),caption=root.querySelector('.arrival-caption'),animations=[],timers=[];
-    let finished=false,started=false;
-    const later=(fn,ms)=>{const id=setTimeout(fn,ms);timers.push(id);};
-    function finish(){
-      if(finished)return;finished=true;
-      timers.forEach(clearTimeout);animations.forEach(a=>{try{a.cancel();}catch{}});document.removeEventListener('keydown',onKey);
-      try{sessionStorage.setItem(SEEN,'1');}catch{}
-      app.inert=false;document.body.classList.remove('arrival-playing');root.remove();
-      if(previousFocus?.isConnected&&previousFocus!==document.body)previousFocus.focus();else (app.querySelector('input,button')||app).focus({preventScroll:true});
-      activeIntro=null;resolve();
-    }
-    function onKey(event){
-      if(event.key==='Escape'){event.preventDefault();finish();}
-      if(event.key==='Tab'){const first=skip,last=enter;if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
-    }
-    document.addEventListener('keydown',onKey);skip.addEventListener('click',finish);enter.addEventListener('click',finish);skip.focus({preventScroll:true});
-    const run=(node,frames,options)=>{if(!node)return;const animation=node.animate(frames,{fill:'both',...options});animations.push(animation);return animation;};
-    const say=(text,at)=>later(()=>{caption.textContent=text;},at);
+    const enter=root.querySelector('.arrival-enter'),progress=root.querySelector('.arrival-progress span');let frameId,timer,finished=false,started=false,cleanupVisibility=()=>{};
+    function finish(){if(finished)return;finished=true;cancelAnimationFrame(frameId);clearTimeout(timer);cleanupVisibility();document.removeEventListener('keydown',onKey);try{sessionStorage.setItem(SEEN,'1');}catch{}app.inert=false;document.body.classList.remove('arrival-playing');root.remove();if(previousFocus?.isConnected&&previousFocus!==document.body)previousFocus.focus();activeIntro=null;resolve();}
+    function onKey(e){if(e.key==='Escape'){e.preventDefault();finish();}if(e.key==='Tab'){e.preventDefault();enter.focus();}}
+    document.addEventListener('keydown',onKey);enter.addEventListener('click',finish);enter.focus({preventScroll:true});
     function start(){
-      if(started||finished)return;started=true;root.classList.add('is-ready');
-      const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches||typeof root.animate!=='function';
-      if(reduced){root.classList.add('is-still');caption.textContent='Ya estamos en casa.';return;}
-      run(root.querySelector('.arrival-camera'),[{transform:'scale(.96)'},{transform:'scale(1.055)'}],{duration:6200,easing:'cubic-bezier(.2,.6,.35,1)'});
-      run(root.querySelector('.arrival-progress span'),[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:ARRIVAL_DURATION,easing:'linear'});
-      ARRIVAL_FAMILIES.forEach((family,i)=>{
-        const [x,y]=family.park,car=root.querySelector(`[data-car="${family.color}"]`),arrival=family.at+1850,access=CAR_ACCESS[family.shape];
-        run(car,[{transform:`translate(-300px,950px) rotate(-8deg)`,opacity:0},{transform:`translate(-240px,930px) rotate(-8deg)`,opacity:1,offset:.12},{transform:`translate(${x-45}px,${y+28}px) rotate(-4deg)`,opacity:1,offset:.83},{transform:`translate(${x}px,${y}px) rotate(0)`,opacity:1}],{delay:family.at,duration:1850,easing:'ease-in-out'});
-        run(car.querySelector('.arrival-car'),[{transform:'translateY(0)'},{transform:'translateY(-3px)'},{transform:'translateY(0)'}],{delay:family.at,duration:260,iterations:7});
-        ['front','rear','boot'].filter(key=>access[key]).forEach(key=>{
-          if(key==='boot'&&!family.dog)return;
-          const door=car.querySelector(`[data-door="${key}"]`),spec=access[key],delay=arrival+(key==='front'?120:key==='rear'?650:1700),duration=key==='front'?3500:3000;
-          const opened=key==='rear'&&access.sliding?'translate(-35px,2px)':key==='boot'?`translate(${spec.hinge[0]}px,${spec.hinge[1]}px) rotate(78deg) translate(${-spec.hinge[0]}px,${-spec.hinge[1]}px)`:pivotMatrix(.48,-.52,0,1,...spec.hinge);
-          run(door.querySelector('.arrival-door-leaf'),[{transform:'matrix(1,0,0,1,0,0)'},{transform:opened,offset:.2},{transform:opened,offset:.78},{transform:'matrix(1,0,0,1,0,0)'}],{delay,duration,easing:'linear'});
-          later(()=>door.setAttribute('data-state','open'),delay+duration*.2);later(()=>door.setAttribute('data-state','closed'),delay+duration);
-          run(door.querySelector('.arrival-door-opening'),[{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.84},{opacity:0}],{delay,duration});
-        });
-        const cast=root.querySelector(`[data-family="${i}"]`);
-        [...cast.children].forEach((character,j)=>{
-          const plan=ARRIVAL_PLANS[i][j],path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',plan.path);
-          const length=path.getTotalLength(),frames=Array.from({length:101},(_,k)=>{
-            const progress=k/100,p=path.getPointAtLength(length*progress),scale=progress<.1?.58+progress*3.2:Math.min(.9,.56+(p.y-584)*.00095);
-            return {offset:progress,opacity:k===0||k===100?0:k<4?k/4:1,transform:`translate(${p.x}px,${p.y}px) scale(${scale})`};
-          });
-          character.setAttribute('data-exit',plan.exit);run(character,frames,{delay:plan.delay,duration:plan.duration,easing:'linear'});
-          if(plan.isDog){
-            character.querySelectorAll('.arrival-dog-leg').forEach((leg,l)=>run(leg,[{transform:`rotate(${l%2?16:-16}deg)`},{transform:`rotate(${l%2?-16:16}deg)`},{transform:`rotate(${l%2?16:-16}deg)`}],{delay:plan.delay,duration:350,iterations:Math.ceil(plan.duration/350)}));
-            run(character.querySelector('.arrival-dog-tail'),[{transform:'rotate(-10deg)'},{transform:'rotate(12deg)'},{transform:'rotate(-10deg)'}],{delay:plan.delay,duration:420,iterations:Math.ceil(plan.duration/420)});
-          }else{
-            character.querySelectorAll('.arrival-leg').forEach((leg,l)=>run(leg,[{transform:`rotate(${l?15:-15}deg)`},{transform:`rotate(${l?-15:15}deg)`},{transform:`rotate(${l?15:-15}deg)`}],{delay:plan.delay,duration:440,iterations:Math.ceil(plan.duration/440)}));
-            run(character.querySelector('.arrival-person-body'),[{translate:'0 0',rotate:'-1deg'},{translate:'0 -2px',rotate:'1deg'},{translate:'0 0',rotate:'-1deg'}],{delay:plan.delay,duration:440,iterations:Math.ceil(plan.duration/440)});
-          }
-        });
-      });
-      const firstInside=Math.min(...ARRIVAL_PLANS.flat().map(p=>p.delay+p.duration)),opens=firstInside-1300,closes=EVERYONE_INSIDE+250,doorDuration=closes-opens+700;
-      const houseEntrance=root.querySelector('.arrival-house-entrance');later(()=>houseEntrance.setAttribute('data-state','open'),opens+650);later(()=>houseEntrance.setAttribute('data-state','closed'),closes+700);
-      const openDoor=pivotMatrix(.14,.035,0,1,481,530);
-      run(root.querySelector('.arrival-house-door-leaf'),[{transform:'matrix(1,0,0,1,0,0)'},{transform:openDoor,offset:650/doorDuration},{transform:openDoor,offset:(closes-opens)/doorDuration},{transform:'matrix(1,0,0,1,0,0)'}],{delay:opens,duration:doorDuration,easing:'linear'});
-      run(root.querySelector('.arrival-house-interior'),[{opacity:0},{opacity:1,offset:550/doorDuration},{opacity:1,offset:(closes-opens)/doorDuration},{opacity:0}],{delay:opens,duration:doorDuration});
-      root.querySelectorAll('.arrival-light').forEach((light,i)=>run(light,[{opacity:0},{opacity:.83}],{delay:firstInside-150+i*300,duration:1100,easing:'ease-out'}));
-      run(root.querySelector('.arrival-door-glow'),[{opacity:0},{opacity:.8}],{delay:opens,duration:700});
-      run(root.querySelector('.arrival-fire'),[{opacity:0},{opacity:1}],{delay:EVERYONE_INSIDE+650,duration:900});
-      run(root.querySelector('.arrival-fire'),[{transform:'scale(1) skewX(-4deg)'},{transform:'scale(.95,1.08) skewX(4deg)'},{transform:'scale(1) skewX(-4deg)'}],{delay:EVERYONE_INSIDE+650,duration:800,iterations:Infinity});
-      root.querySelectorAll('.arrival-smoke-wisp').forEach((wisp,i)=>run(wisp,[{opacity:0,transform:'translate(0,0) scale(.7)'},{opacity:.34,offset:.2},{opacity:0,transform:'translate(-35px,-135px) scale(1.5)'}],{delay:EVERYONE_INSIDE+1100+i*650,duration:3900,iterations:Infinity,easing:'ease-out'}));
-      say('Ya estamos en casa.',EVERYONE_INSIDE+1400);
-      later(finish,ARRIVAL_DURATION);
+      if(started||finished)return;started=true;clearTimeout(timer);
+      let timeline;try{timeline=createArrivalTimeline();}catch{finish();return;}
+      const scene=prepareScene(root),reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(reduced){drawScene(scene,timeline,timeline.duration,true);root.dataset.phase='final';root.classList.add('is-ready');return;}
+      let elapsed=0,previous=performance.now();
+      const visibility=()=>{previous=performance.now();};document.addEventListener('visibilitychange',visibility);cleanupVisibility=()=>document.removeEventListener('visibilitychange',visibility);
+      function step(now){
+        if(finished)return;if(!document.hidden)elapsed+=(now-previous)/1000;previous=now;
+        const state=drawScene(scene,timeline,Math.min(elapsed,timeline.duration));root.classList.add('is-ready');root.dataset.phase=state.knocking?'dog-knocking':state.people.at(-1).mode;
+        root.dataset.traffic=state.cars[3].yielding?'yielding':'clear';progress.style.transform=`scaleX(${Math.min(1,elapsed/timeline.duration)})`;
+        if(elapsed>=timeline.duration){finish();return;}frameId=requestAnimationFrame(step);
+      }
+      frameId=requestAnimationFrame(step);
     }
-    // Load the scene before starting the clock; skip and enter work during loading.
-    const image=new Image();image.onload=start;image.onerror=finish;image.src=new URL('./llegada-casa.webp',import.meta.url).href;
-    later(start,6000);
+    const image=root.querySelector('image');image.addEventListener('load',start,{once:true});image.addEventListener('error',finish,{once:true});image.setAttribute('href',new URL('./llegada-casa.webp',import.meta.url).href);timer=setTimeout(finish,15000);
   });
   return activeIntro;
 }
