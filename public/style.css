@@ -128,3 +128,9 @@ main{padding-top:0}
 .dish-empty:hover{background:#f1f5ee;color:var(--green)}
 
 .dish-course[data-course="maridajes"]{grid-column:1 / -1}
+
+/* Compact date selector keeps the illustration visible and 44px touch targets. */
+.calendar .date-tabs{width:min(300px,calc(100% - 24px));max-width:300px;bottom:12px;padding:3px;gap:3px;border-radius:14px}
+.calendar .date-tab{min-height:44px;flex-direction:row;align-items:center;gap:4px;padding:6px 4px;border-radius:10px}
+.calendar .date-tab strong{font:1.15rem/1 Georgia,serif}
+.calendar .date-tab span{font-size:.875rem;line-height:1;margin:0}
