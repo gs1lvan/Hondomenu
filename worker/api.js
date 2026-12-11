@@ -5,6 +5,27 @@ const secret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toSt
 async function hash(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function body(r){if(!r.headers.get('content-type')?.includes('application/json'))throw new InputError('Se esperaba un formulario JSON.',415);const raw=await r.text();if(raw.length>40000)throw new InputError('El formulario es demasiado grande.',413);try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw 0;return b;}catch{throw new InputError('No se pudo leer el formulario.');}}
 const envelope=(row,actor,config=null)=>({state:familySnapshot(useConfiguredNames(upgradeState(JSON.parse(row.data)),config),actor),revision:row.revision,admin:actor.admin,familyId:actor.familyId});
+export function prepareTestData(state,env){
+  if(!env.FAMILY_TEST_DATA)return state;
+  let seed;try{seed=JSON.parse(env.FAMILY_TEST_DATA);}catch{throw new InputError('La carga de prueba no es válida.',503);}
+  if(!seed||typeof seed.id!=='string'||!/^demo-[a-z0-9-]{1,60}$/.test(seed.id)||!seed.families||typeof seed.families!=='object')throw new InputError('La carga de prueba no es válida.',503);
+  if(state.testDataRuns?.includes(seed.id))return state;
+  upgradeState(state);
+  for(const [familyId,menus] of Object.entries(seed.families)){
+    if(!state.families.some(f=>f.id===familyId)||!menus||typeof menus!=='object')throw new InputError('La familia de prueba no es válida.',503);
+    for(const [mealId,additions] of Object.entries(menus)){
+      const meal=state.meals.find(m=>m.id===mealId),saved=state.preferences[familyId][mealId];
+      if(!meal||!saved)throw new InputError('El turno de prueba no es válido.',503);
+      const items=structuredClone(saved.items);
+      for(const [course,values] of Object.entries(additions)){
+        if(!Array.isArray(items[course])||!Array.isArray(values)||values.length>10)throw new InputError('Los platos de prueba no son válidos.',503);
+        values.forEach((value,index)=>{const id=`${seed.id}-${course}-${index}`;if(!items[course].some(item=>item.id===id))items[course].push({id,text:value,excluded:false});});
+      }
+      applyAction(state,{type:'setMeal',mealId,expectedVersion:saved.version,fields:saved.fields,items},{familyId,admin:false});
+    }
+  }
+  state.testDataRuns??=[];state.testDataRuns.push(seed.id);return state;
+}
 async function handleApi(request,env){try{
   if(!env.DB)throw new InputError('La base de datos no está disponible.',503);
   const path=new URL(request.url).pathname,origin=request.headers.get('origin'),config=familyLoginConfig(env);
@@ -25,7 +46,7 @@ async function handleApi(request,env){try{
     let row=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(config.roomId).first();
     if(!row)throw new InputError('El menú de las familias no está disponible.',503);
     for(let attempt=0;attempt<4;attempt++){
-      const state=JSON.parse(row.data),renamed=useConfiguredNames(structuredClone(state),config);
+      const state=JSON.parse(row.data),renamed=prepareTestData(useConfiguredNames(structuredClone(state),config),env);
       if(JSON.stringify(renamed)===JSON.stringify(state))break;
       const result=await env.DB.prepare('UPDATE hm_rooms SET data = ?, revision = revision + 1 WHERE id = ? AND revision = ?').bind(JSON.stringify(renamed),config.roomId,row.revision).run();
       if(result.meta.changes===1){row={data:JSON.stringify(renamed),revision:row.revision+1};break;}

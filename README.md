@@ -27,6 +27,10 @@ Cada familia puede apoyar varios platos y retirar sus votos. Un mismo plato, nor
 
 Las listas se guardan junto con los campos de texto anteriores, que se migran conservando los saltos de línea y los menús ya escritos. Las sesiones y la base de datos existentes se conservan.
 
+## Cargas de prueba
+
+Una carga opcional en el secreto de servidor `FAMILY_TEST_DATA` permite añadir platos de ejemplo al grupo ya configurado. Se aplica una sola vez después de un inicio de sesión válido, conserva los platos y las notas anteriores y marca cada ejemplo con el identificador de la carga. La configuración se retira al terminar. No se incluyen valores de la carga ni credenciales en el repositorio.
+
 ## Credenciales y datos
 
 Las palabras de acceso se verifican contra los resúmenes existentes del secreto de servidor `FAMILY_LOGIN_CONFIG`. No se incluyen en el código público ni en el frontend. Se usa PBKDF2/SHA-256, 100 000 iteraciones y una sal distinta por familia. La palabra se comprueba en el servidor para identificar una única familia; si coincide con varias, se rechaza. Los campos `username` de la configuración se conservan para los clientes anteriores durante la actualización. El servidor emite una sesión aleatoria vinculada a la familia; cerrar sesión la invalida en la base de datos.
