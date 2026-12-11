@@ -10,7 +10,7 @@ Cada familia entra escribiendo únicamente su palabra de acceso en un solo campo
 
 Cada acceso abre exclusivamente el perfil y los menús de su familia. La comprobación se hace en el servidor. No existe un selector para saltar a otra familia ni se admiten los anteriores enlaces individuales. Las estadísticas de coincidencias quedan para una fase posterior.
 
-Cabecera a sangre, sin logotipo sobre la imagen y con una ilustración distinta para cada día. Cada escena conserva su proporción original de 4:1, también en móvil. Los controles de familia y sesión aparecen debajo.
+Cabecera a sangre, sin logotipo y con una ilustración distinta para cada día. La imagen tiene más altura, especialmente en móvil; conserva sus proporciones y recorta los laterales para llenar la cabecera. Los días aparecen sobre la parte inferior de la imagen con fondo semitransparente. La familia y «Salir» están superpuestos en la esquina superior derecha.
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |
