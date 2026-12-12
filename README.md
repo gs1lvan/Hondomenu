@@ -20,7 +20,7 @@ El paisaje se extiende por toda la pantalla, con cielo y suelo ilustrados alrede
 
 La escena ocupa toda la pantalla, sin eslóganes ni botón «Saltar». «Entrar en HondoMenú» permite acceder en cualquier momento. Se muestra una vez por pestaña y «Ver llegada» permite repetirla. Se respeta la preferencia del dispositivo de reducir el movimiento. En «Mi familia» está el enlace «Cerrar sesión», que invalida la sesión en el servidor y avisa si hay menús pendientes de guardar.
 
-Los menús se guardan al pulsar Guardar en D1 (Cloudflare), mediante la API compartida del sitio. Los cambios pendientes se mantienen en memoria de la pestaña hasta que se guardan. GitHub Pages sirve la interfaz y utiliza la misma API y base de datos.
+«Guardar todo» guarda de una vez los cambios pendientes de todos los días y turnos de la familia en D1 (Cloudflare), mediante la API compartida del sitio. Se puede pulsar desde cualquier menú. Si falla un guardado, se conservan los menús pendientes para volver a intentarlo; los ya confirmados no se vuelven a enviar. Los cambios pendientes se mantienen en memoria de la pestaña hasta que se guardan. GitHub Pages sirve la interfaz y utiliza la misma API y base de datos.
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ La casilla «No volver a mostrar este tutorial» recuerda la elección en ese na
 
 ## Estadística y votos
 
-Cada familia puede apoyar varios platos y retirar sus votos. Un mismo plato, normalizado por mayúsculas, tildes y espacios, comparte contador cuando aparece en varias familias del mismo turno y apartado; cada familia cuenta una vez. Se destacan las coincidencias entre menús. El resumen «Más apoyados del día» muestra desayuno, comida y cena del día elegido, independientemente de la pestaña de la comparativa. Cada comida se separa en aperitivos, primeros, segundos, postres y maridajes; aparecen los platos con más votos de cada apartado, incluidos todos los empatados. Los apartados sin apoyos indican «Sin votos todavía». Los platos tachados no admiten votos; los votos se retiran si ya no queda ninguna propuesta activa de ese plato. Cambiar de texto no traslada votos a un plato distinto.
+Cada familia puede apoyar varios platos y retirar sus votos. Un mismo plato, normalizado por mayúsculas, tildes y espacios, comparte contador cuando aparece en varias familias del mismo turno y apartado; cada familia cuenta una vez. Se destacan las coincidencias entre menús. El resumen «Más apoyados del día» aparece plegado al entrar y al cambiar de día; se abre o se cierra pulsando el título, también con teclado. Conserva su estado al actualizar votos o cambiar de turno dentro del mismo día. Muestra desayuno, comida y cena del día elegido, independientemente de la pestaña de la comparativa. Cada comida se separa en aperitivos, primeros, segundos, postres y maridajes; aparecen los platos con más votos de cada apartado, incluidos todos los empatados. Los apartados sin apoyos indican «Sin votos todavía». Los platos tachados no admiten votos; los votos se retiran si ya no queda ninguna propuesta activa de ese plato. Cambiar de texto no traslada votos a un plato distinto.
 
 Las listas se guardan junto con los campos de texto anteriores, que se migran conservando los saltos de línea y los menús ya escritos. Las sesiones y la base de datos existentes se conservan.
 
