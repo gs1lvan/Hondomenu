@@ -218,7 +218,6 @@ document.addEventListener('submit',async event=>{
 });
 window.addEventListener('beforeunload',event=>{if([...drafts.values()].some(d=>d.dirty)){event.preventDefault();event.returnValue='';}});
 async function init(){
-  arrivalFinished=playArrivalIntro();
   try{access=JSON.parse(localStorage.getItem(storage)||'null');}catch{access=null;}
   // Old family links no longer grant access: this version always uses a login.
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
