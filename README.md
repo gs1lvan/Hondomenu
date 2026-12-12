@@ -8,7 +8,7 @@ Menús individuales de cuatro familias para una estancia rural del 31 de diciemb
 
 Cada familia entra escribiendo únicamente su palabra de acceso en un solo campo, sin indicar apellidos ni usuario. Se admiten mayúsculas, minúsculas y espacios al principio o al final. La sesión se recuerda en el dispositivo y se puede cerrar con «Salir».
 
-Cada acceso abre exclusivamente el perfil y los menús de su familia. La comprobación se hace en el servidor. No existe un selector para saltar a otra familia ni se admiten los anteriores enlaces individuales. El enlace «Estadística» del pie abre una comparativa de los menús de las cuatro familias por día y turno. Solo comparte platos; los datos personales, las notas del menú y las alergias del perfil siguen en el acceso de cada familia.
+Cada acceso abre exclusivamente el perfil y los menús de su familia. La comprobación se hace en el servidor. No existe un selector para saltar a otra familia ni se admiten los anteriores enlaces individuales. El menú hamburguesa de la esquina superior izquierda reúne «Menús», «Mi familia», «Estadística», «Lista de la compra», «Ver llegada» y «Ver tutorial». «Estadística» abre una comparativa de los menús de las cuatro familias por día y turno. Solo comparte platos; los datos personales, las notas del menú y las alergias del perfil siguen en el acceso de cada familia.
 
 Cabecera a sangre, sin logotipo y con una acuarela distinta para cada día: las propuestas seleccionadas 1, 2, 5 y 6, inspiradas en mesas navideñas, casas rurales y paisajes invernales de la sierra de Madrid. La imagen conserva sus proporciones. En móvil la cabecera usa un encuadre más apaisado, aproximadamente 2:1, para mostrar más paisaje y mesa con menos recorte lateral. Los días aparecen justo debajo de la imagen en un selector compacto, con fechas abreviadas en una línea («31 dic», «1 ene», «2 ene», «3 ene»); número y mes usan el mismo cuerpo de letra pequeño. Cada control conserva una altura táctil mínima de 44 px y su etiqueta accesible con la fecha completa. Deslizar horizontalmente sobre la ilustración permite avanzar al día siguiente (izquierda) o volver al anterior (derecha), tanto en el menú como en Estadística; se detiene en el primer y último día y mantiene los cambios sin guardar. El cambio usa una fusión de 320 ms con un desplazamiento suave en la dirección elegida, como las fotografías de HondoPaseo; también se aplica al pulsar una fecha. Las fechas cambian de color suavemente y los controles permanecen fijos. Se respeta la preferencia del dispositivo de reducir el movimiento y se limpian las animaciones al navegar rápido. La familia está superpuesta en la esquina superior derecha. Se han retirado los botones «Salir» de la cabecera y del pie.
 
@@ -35,7 +35,7 @@ Comidas y cenas: aperitivos, primero, segundo, postre y maridajes. Maridajes emp
 
 Al entrar en una familia se ofrece una guía después de la animación de llegada. Explica las fechas, los turnos, cómo añadir, tachar y borrar platos, guardar el menú y apoyar platos en Estadística. Los ejemplos interactivos pertenecen solo a la guía: no crean borradores ni modifican los menús reales, ni envían votos al servidor.
 
-La casilla «No volver a mostrar este tutorial» recuerda la elección en ese navegador para esa familia. Sin marcarla, la guía se ofrece al volver a entrar en otra sesión de la aplicación; no se repite al editar o guardar durante la sesión actual. «Ver tutorial», al pie del menú y de Estadística, permite repetirla cuando se quiera. El tutorial conserva los cambios pendientes y funciona con teclado y en móvil.
+La casilla «No volver a mostrar este tutorial» recuerda la elección en ese navegador para esa familia. Sin marcarla, la guía se ofrece al volver a entrar en otra sesión de la aplicación; no se repite al editar o guardar durante la sesión actual. «Ver tutorial», en el menú hamburguesa, permite repetirla cuando se quiera. El tutorial conserva los cambios pendientes y funciona con teclado y en móvil.
 
 ## Estadística y votos
 
@@ -74,3 +74,9 @@ Interfaz HTML/CSS/JavaScript. API en un Cloudflare Worker y datos compartidos en
 `scripts/build-pages.mjs` prepara `pages-dist/` con rutas relativas y archivos versionados para evitar cachés antiguas. `.github/workflows/pages.yml` comprueba y publica al actualizar `main`. El frontend de Pages llama a la API del Worker con CORS limitado a su origen y con una sesión de familia en cada petición.
 
 Las pruebas cubren los cuatro accesos con una sola palabra, palabras incorrectas o ambiguas, mayúsculas y espacios, compatibilidad con clientes anteriores, cierre de sesión, aislamiento entre familias, permisos, conservación de menús, accesos antiguos y guardado simultáneo.
+
+## Lista de la compra
+
+La lista reúne los platos con más apoyos de todas las familias, organizada del 31 de diciembre al 3 de enero. Los productos se agrupan por día e indican los platos para los que se usan. Los platos tachados y sin votos quedan fuera. Cuando hay empate en un apartado, hay que elegir una opción para incorporarla a la compra.
+
+Los ingredientes son orientativos, sin cantidades inventadas; las recetas desconocidas o incompletas se muestran en «Ingredientes por concretar». Se pueden marcar productos comprados. Las marcas y la selección de empates se recuerdan en este navegador para el grupo; no se comparten entre dispositivos. Los platos y votos proceden de la misma API de Estadística y se actualizan automáticamente.

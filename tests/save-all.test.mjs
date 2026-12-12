@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createContext,runInContext} from 'node:vm';
 import {api} from '../worker/api.js';
+import {shoppingDays,courseWinners,shoppingChoice} from '../public/shopping.js';
 import {DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish} from '../worker/model.js';
 import {database} from '../scripts/sqlite-adapter.mjs';
 
@@ -17,7 +18,7 @@ async function setup(){
   const call=(path,body,token)=>api(new Request(`https://test.local${path}`,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})}),{DB});
   const owner=await(await call('/api/groups',{})).json(),path=`/api/groups/${owner.roomId}`;
   const requests=[],messages=[];let failMeal=null;
-  const context=createContext({DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish,API_BASE:'https://test.local',
+  const context=createContext({DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish,shoppingDays,courseWinners,shoppingChoice,API_BASE:'https://test.local',
     document:{querySelector:s=>nodes.get(s),querySelectorAll:()=>[],addEventListener:(type,fn)=>handlers.set(type,fn),hidden:false},
     window:{addEventListener:(type,fn)=>handlers.set(type,fn)},createMenuTutorial:()=>({isOpen:()=>false}),setTimeout:()=>0,clearTimeout(){},
     FormData:class{},fetch:async(url,init)=>{

@@ -225,3 +225,54 @@ html.is-loading body{overflow:hidden}
 .boot-snow span:nth-child(21){--left:19%;--size:15px;--duration:8s;--delay:-2.0s;--drift:-15px;--opacity:0.3}
 .boot-snow span:nth-child(22){--left:48%;--size:22px;--duration:9s;--delay:-8.7s;--drift:25px;--opacity:0.41}
 @media(prefers-reduced-motion:reduce){.boot-snow span{animation:none;top:calc(var(--left) * .85);transform:none}.boot-loading{animation:none}#boot-splash{transition:none}}
+
+/* Navigation lives over the illustration; the footer only shows session status. */
+.navigation-toggle{position:absolute;z-index:3;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:grid;place-items:center;width:46px;height:46px;border:1px solid #ffffffb3;border-radius:50%;background:#ffffffe3;color:var(--green);box-shadow:0 2px 12px #243b3414;backdrop-filter:blur(10px)}
+.calendar #header-actions{left:78px}
+.navigation-dialog{inset:0 auto 0 0;margin:0;width:min(330px,calc(100% - 32px));height:100dvh;max-height:100dvh;border-radius:0 22px 22px 0;padding:max(24px,env(safe-area-inset-top)) 20px 24px;background:#f8f9f6;overflow-y:auto}
+.navigation-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.navigation-head h2{font-size:1.75rem;color:var(--green)}
+.navigation-family{margin:12px 0 26px;color:var(--muted);font-size:.875rem;overflow-wrap:anywhere}
+.navigation-dialog nav{display:grid;gap:8px}
+.navigation-item{display:block;width:100%;min-height:52px;padding:14px 16px;text-align:left;border-radius:12px;background:transparent;color:var(--green);font-size:1rem}
+.navigation-item:hover{background:#eaf0e5}
+.navigation-item[aria-current=page]{background:var(--green);color:white;font-weight:650}
+.session-status{margin:16px 0 0;font-size:.875rem;color:var(--muted);text-align:center}
+.shopping-heading{margin:24px 0}
+.shopping-heading h1{font-size:2.1rem}
+.shopping-heading>p{margin-top:8px;color:var(--muted)}
+.shopping-heading .shopping-note{font-size:.875rem;max-width:70ch}
+.shopping-days{display:grid;gap:20px}
+.shopping-day{padding:24px;background:white;border:1px solid var(--line);border-radius:16px;min-width:0}
+.shopping-day>h2{font-size:1.65rem;color:var(--green);margin-bottom:18px}
+.shopping-empty{color:var(--muted);font-size:.95rem}
+.shopping-products{list-style:none;padding:0;margin:0}
+.shopping-products li+li{border-top:1px solid #e6ebe4}
+.shopping-product{display:flex;align-items:flex-start;gap:14px;min-height:60px;padding:14px 0;cursor:pointer}
+.shopping-product input,.shopping-tie input{width:21px;height:21px;flex-shrink:0;accent-color:var(--green);margin:2px 0 0}
+.shopping-product span{min-width:0;overflow-wrap:anywhere}
+.shopping-product strong{display:block;font-weight:600;font-size:1rem;line-height:1.5}
+.shopping-product small{display:block;font-size:.875rem;color:var(--muted);line-height:1.5;margin-top:3px}
+.shopping-product.is-bought strong{text-decoration:line-through;color:var(--muted)}
+.shopping-product.is-bought{background:#f4f7f1}
+.shopping-tie{margin:0 0 18px;padding:14px 16px;border:1px solid #e2d4b8;border-radius:12px;background:#fffcf4;min-width:0}
+.shopping-tie legend{font-weight:650;font-size:.95rem;padding:0 5px;color:#775b2d}
+.shopping-tie p{font-size:.875rem;color:var(--muted);margin:0 0 8px}
+.shopping-tie label{display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
+.shopping-tie small{font-size:.875rem;color:var(--muted)}
+.shopping-review{margin:16px 0;padding:16px;border:1px solid #e2d4b8;border-radius:12px;background:#fffcf4}
+.shopping-review h3{margin:0 0 6px;font-size:1rem;color:#775b2d}
+.shopping-review p,.shopping-review ul{font-size:.875rem;line-height:1.6;color:var(--muted)}
+.shopping-review ul{padding-left:22px;margin-bottom:0}
+.shopping-dishes{margin-top:16px;border-top:1px solid var(--line);padding-top:8px}
+.shopping-dishes summary{padding:12px 0;cursor:pointer;color:var(--green);min-height:44px;font-size:.95rem}
+.shopping-dishes ul{margin:0;padding:0 0 0 22px;line-height:1.65}
+.shopping-dishes li{margin:8px 0;font-size:.95rem;overflow-wrap:anywhere}
+.shopping-dishes li>span{display:block;font-size:.875rem;color:var(--muted)}
+@media(max-width:600px){
+ .navigation-toggle{top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left))}
+ .calendar #header-actions{left:72px}
+ .shopping-heading h1{font-size:1.8rem}
+ .shopping-day{padding:20px 16px;border-radius:13px}
+ .shopping-day>h2{font-size:1.5rem}
+}
