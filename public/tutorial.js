@@ -4,8 +4,8 @@ export const TUTORIAL_STEPS=[
   {title:'Desayuno, comida o cena',text:'Elige el turno que quieres rellenar. Los turnos en gris no corresponden a la estancia: por ejemplo, el 3 de enero solo hay desayuno.',target:'.meal-tabs'},
   {title:'Añade tus platos',text:'Escribe un plato por fila. Usa «Añadir plato» o pulsa Intro para añadir otro. Puedes tacharlo para descartarlo o borrarlo con ×. Prueba aquí:',target:'.dish-course',demo:'dishes'},
   {title:'Acuérdate de guardar',text:'Cuando termines, pulsa «Guardar todo» desde cualquier menú para guardar los cambios de todos los días de vuestra familia. Hasta entonces, los cambios están pendientes. Haz la prueba con el ejemplo:',target:'.save-row',demo:'save'},
-  {title:'Encuentra lo que os gusta a todos',text:'En «Estadística» verás los platos de las cuatro familias. Pulsa «Me apunto» para apoyar un plato. «Más apoyados del día» reúne los favoritos.',target:'[data-do="statistics"]',demo:'vote'},
-  {title:'Ya puedes rellenar tu menú',text:'Elige un día, añade lo que os apetece y guarda. Puedes repetir esta guía cuando quieras desde «Ver tutorial», al pie de la aplicación.',target:null},
+  {title:'Encuentra lo que os gusta a todos',text:'Abre el menú de la esquina superior izquierda y entra en «Estadística»: verás los platos de las cuatro familias. Pulsa «Me apunto» para apoyar un plato. «Más apoyados del día» reúne los favoritos.',target:'.navigation-toggle',demo:'vote'},
+  {title:'Ya puedes rellenar tu menú',text:'Elige un día, añade lo que os apetece y guarda. Puedes repetir esta guía cuando quieras desde «Ver tutorial», en el menú de la esquina superior izquierda.',target:null},
 ];
 const VERSION='hondomenu-tutorial-v1';
 export const tutorialKey=context=>context?.roomId&&context?.familyId?`${VERSION}:${context.roomId}:${context.familyId}`:null;
@@ -53,7 +53,7 @@ export function createMenuTutorial({getContext,onPreferenceError=()=>{}}){
     cancelAnimationFrame(layoutFrame);window.removeEventListener('resize',queuePosition);window.removeEventListener('scroll',queuePosition,true);
     root.close();root.remove();root=null;document.body.classList.remove('tutorial-playing');
     window.scrollTo({top:previousScroll,behavior:'auto'});
-    if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});else document.querySelector('[data-do="tutorial"]')?.focus({preventScroll:true});
+    if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});else document.querySelector('.navigation-toggle')?.focus({preventScroll:true});
   }
   function practiceMarkup(){
     const demo=TUTORIAL_STEPS[step].demo;if(!demo)return '';
