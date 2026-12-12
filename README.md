@@ -20,7 +20,7 @@ El paisaje se extiende por toda la pantalla, con cielo y suelo ilustrados alrede
 
 La escena ocupa toda la pantalla, sin eslóganes ni botón «Saltar». «Entrar en HondoMenú» permite acceder en cualquier momento. Se muestra una vez por pestaña y «Ver llegada» permite repetirla. Se respeta la preferencia del dispositivo de reducir el movimiento. En «Mi familia» está el enlace «Cerrar sesión», que invalida la sesión en el servidor y avisa si hay menús pendientes de guardar.
 
-Los menús se guardan al pulsar Guardar en D1 (Cloudflare), mediante la API compartida del sitio. Los cambios pendientes se mantienen en memoria de la pestaña hasta que se guardan. GitHub Pages sirve la interfaz y utiliza la misma API y base de datos.
+«Guardar todo» guarda de una vez los cambios pendientes de todos los días y turnos de la familia en D1 (Cloudflare), mediante la API compartida del sitio. Se puede pulsar desde cualquier menú. Si falla un guardado, se conservan los menús pendientes para volver a intentarlo; los ya confirmados no se vuelven a enviar. Los cambios pendientes se mantienen en memoria de la pestaña hasta que se guardan. GitHub Pages sirve la interfaz y utiliza la misma API y base de datos.
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |
