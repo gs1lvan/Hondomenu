@@ -1,6 +1,7 @@
 import {ARRIVAL_FAMILIES,createArrivalTimeline,frameAt,doorOpen,carRoute,arrivalViewport} from './arrival-motion.js';
 export {ARRIVAL_FAMILIES} from './arrival-motion.js';
 const SEEN='hondomenu-llegada-navidad-v6';
+const INTRO_PLAYBACK_RATE=1.3;
 let activeIntro=null;
 function pivotMatrix(a,b,c,d,x,y){return `matrix(${a},${b},${c},${d},${x-a*x-c*y},${y-b*x-d*y})`;}
 function footpath(){
@@ -200,13 +201,16 @@ export function playArrivalIntro({replay=false}={}){
       let timeline;try{timeline=createArrivalTimeline();}catch{finish({immediate:true});return;}
       const scene=prepareScene(root);
       if(reduced){drawScene(scene,timeline,timeline.duration,true);root.dataset.phase='final';root.classList.add('is-ready');timer=setTimeout(finish,5000);return;}
+      const finalHold=timeline.events.finalHold;
+      const duration=finalHold/INTRO_PLAYBACK_RATE+(timeline.duration-finalHold);
       let elapsed=0,previous=performance.now();
       const visibility=()=>{previous=performance.now();};document.addEventListener('visibilitychange',visibility);cleanupVisibility=()=>document.removeEventListener('visibilitychange',visibility);
       function step(now){
         if(finished||closing)return;if(!document.hidden)elapsed+=(now-previous)/1000;previous=now;
-        const state=drawScene(scene,timeline,Math.min(elapsed,timeline.duration));root.classList.add('is-ready');root.dataset.phase=state.knocking?'dog-knocking':state.people.at(-1).mode;
-        root.dataset.traffic=state.cars[3].yielding?'yielding':'clear';progress.style.transform=`scaleX(${Math.min(1,elapsed/timeline.duration)})`;
-        if(elapsed>=timeline.duration){finish();return;}frameId=requestAnimationFrame(step);
+        const time=Math.min(elapsed*INTRO_PLAYBACK_RATE,finalHold)+Math.max(0,elapsed-finalHold/INTRO_PLAYBACK_RATE);
+        const state=drawScene(scene,timeline,Math.min(time,timeline.duration));root.classList.add('is-ready');root.dataset.phase=state.knocking?'dog-knocking':state.people.at(-1).mode;
+        root.dataset.traffic=state.cars[3].yielding?'yielding':'clear';progress.style.transform=`scaleX(${Math.min(1,elapsed/duration)})`;
+        if(elapsed>=duration){finish();return;}frameId=requestAnimationFrame(step);
       }
       frameId=requestAnimationFrame(step);
     }
