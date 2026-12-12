@@ -7,8 +7,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#174c42",
-  "background_color": "#174c42",
+  "theme_color": "#092553",
+  "background_color": "#092553",
   "icons": [
     {
       "src": "./icon-casa-v1-192.png",

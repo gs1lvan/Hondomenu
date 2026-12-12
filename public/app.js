@@ -7,6 +7,20 @@ const typeNames={breakfast:'Desayuno',lunch:'Comida',dinner:'Cena'},icons={break
 const storage='hondomenu-login-v1',modal=$('#modal'),app=$('#app');
 let access=null,state=null,revision=-1,day='31',mealType='lunch',busy=false,online=true,toastTimer,profileVersion=0;
 const drafts=new Map();
+
+const splashMinimum=new Promise(resolve=>setTimeout(resolve,3000));
+async function finishBootSplash(){
+  await splashMinimum;
+  const splash=$('#boot-splash');
+  if(splash){
+    splash.classList.add('is-leaving');
+    await new Promise(resolve=>setTimeout(resolve,window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:280));
+    splash.remove();
+  }
+  document.documentElement.classList.remove('is-loading');app.inert=false;app.removeAttribute('aria-hidden');
+  $('meta[name="theme-color"]')?.setAttribute('content','#174c42');
+}
+
 let arrivalFinished=Promise.resolve();
 const tutorial=createMenuTutorial({getContext:()=>access?.token&&state?{roomId:access.roomId,familyId:state.family.id}:null,onPreferenceError:()=>toast('No se pudo recordar la opción del tutorial en este dispositivo.')});
 async function maybeShowTutorial(){
@@ -222,6 +236,6 @@ async function init(){
   // Old family links no longer grant access: this version always uses a login.
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   if(access?.token){try{const data=await request(`/api/groups/${access.roomId}`);accept(data);}catch{forgetSession();}}
-  render();void maybeShowTutorial();
+  render();await finishBootSplash();void maybeShowTutorial();
 }
 init();setInterval(()=>refresh(),6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});window.addEventListener('online',()=>refresh());window.addEventListener('offline',()=>{online=false;sync();});
