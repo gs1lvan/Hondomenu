@@ -174,7 +174,7 @@ export function playArrivalIntro({replay=false}={}){
   activeIntro=new Promise(resolve=>{
     const app=document.querySelector('#app'),previousFocus=document.activeElement,root=document.createElement('section');
     root.className='arrival-intro';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Llegada navideña a la casa rural');
-    root.innerHTML=`<div class="arrival-stage">${artwork()}</div><div class="arrival-controls"><div class="arrival-progress" aria-hidden="true"><span></span></div><button class="arrival-enter" type="button">Entrar en HondoMenú</button></div><div class="arrival-blackout" aria-hidden="true"></div>`;
+    root.innerHTML=`<div class="arrival-stage">${artwork()}</div><div class="arrival-controls"><div class="arrival-progress" aria-hidden="true"><span></span></div><button class="arrival-enter" type="button">Saltar intro</button></div><div class="arrival-blackout" aria-hidden="true"></div>`;
     document.body.append(root);const cleanupLayout=fitArrivalViewport(root);app.inert=true;document.body.classList.add('arrival-playing');
     const enter=root.querySelector('.arrival-enter'),progress=root.querySelector('.arrival-progress span');const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;let frameId,timer,finished=false,closing=false,started=false,cleanupVisibility=()=>{};
     function complete(){
