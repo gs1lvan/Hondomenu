@@ -268,6 +268,7 @@ export function foodIndex(name){
    }});
  return index;
 }
+const drinkCategories=new Set(['Agua','Refrescos','Café','Cerveza','Vino']);
 function foodGroups(meals,section){
  const groups=new Map();
  for(const meal of meals)for(const course of coursesForMeal(meal)){
@@ -275,11 +276,13 @@ function foodGroups(meals,section){
    for(const {item} of votingDishes(meal,course)){
      if(!item.votes)continue;
      const id=item.food??foodIndex(item.text);
-     if(!groups.has(id))groups.set(id,{id,entries:[]});
-     groups.get(id).entries.push({item,type:meal.type,course});
+     const drink=(section==='lunch'||section==='dinner')&&(course==='maridajes'||drinkCategories.has(foods[id][0]));
+     const key=drink?'drink-'+id:id;
+     if(!groups.has(key))groups.set(key,{id,drink,entries:[]});
+     groups.get(key).entries.push({item,type:meal.type,course});
    }
  }
- return [...groups.values()].sort((a,b)=>b.entries.length-a.entries.length||foods[a.id][0].localeCompare(foods[b.id][0],'es'));
+ return [...groups.values()].sort((a,b)=>Number(a.drink)-Number(b.drink)||b.entries.length-a.entries.length||foods[a.id][0].localeCompare(foods[b.id][0],'es'));
 }
 
 export function foodSections(meals){

@@ -181,18 +181,18 @@ function votingList(meal){
 const summaryCourseNames={breakfast:'Desayunos',aperitivos:'Aperitivos',primero:'Primeros',segundo:'Segundos',postre:'Postres',maridajes:'Maridajes'};
 function dailyFoods(meals,expanded=false){
   const sections=foodSections(meals);
-  const max=Math.max(1,...sections.map(s=>s.groups[0].entries.length));
+  const max=Math.max(1,...sections.flatMap(s=>s.groups.map(group=>group.entries.length)));
   const opened=expanded?[...document.querySelectorAll('.food-group[open]')].map(el=>el.dataset.index):[];
   return `<details class="daily-popular" data-day="${day}"${expanded?' open':''}>
     <summary class="daily-popular-summary"><h2>Alimentos del día</h2></summary>
     <p class="daily-popular-hint">Platos por ingrediente principal · ${DAYS.find(d=>d.id===day).label}</p>
     ${sections.map(({key,groups})=>`<section class="food-section">
       <h3>${key==='aperitivos'?'Aperitivos':typeNames[key]}</h3>
-      ${groups.map(({id,entries})=>{
-      const rowKey=key+'-'+id;
+      ${groups.map(({id,entries,drink},index)=>{
+      const rowKey=key+'-'+id+(drink?'-drink':'');
       const iconClass=['Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?foods[id][0].toLowerCase().replaceAll(' ','-')+'-icon':'';
       const [label,color]=foods[id];
-      return `<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}>
+      return `${drink&&!groups[index-1]?.drink?'<h4 class="food-drinks">Bebidas</h4>':''}<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}>
         <summary><i class="${iconClass}" aria-hidden="true" style="background-position:${id%6*20}% ${Math.floor(id/6)*20}%"></i>
         <span>${label}</span><span class="food-track" aria-hidden="true"><b style="width:${100*entries.length/max}%;background:${color}"></b></span><strong>${entries.length}</strong></summary>
         <ul>${entries.map(({item,type,course})=>`<li>${esc(item.text)} ${key==='breakfast'?'':`<small>· ${key==='aperitivos'?typeNames[type]:COURSES[course]}</small>`}

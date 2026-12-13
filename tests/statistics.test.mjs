@@ -218,3 +218,19 @@ test('Los cinco nuevos iconos distinguen frutas, bebidas, snacks y meriendas',as
  const {foodIndex,foods}=await import('../worker/model.js');
  for(const [name,label] of Object.entries({'Mango de frutas':'Mango','Zumo de mango':'Refrescos','Granadas de fruta':'Granada','Snacks':'Snacks','Patatas de bolsa':'Snacks','Perritos calientes':'Perritos calientes','Hot dog':'Perritos calientes','Gofres con chocolate':'Gofres','Waffle':'Gofres'}))assert.equal(foods[foodIndex(name)][0],label,name);
 });
+
+test('Comida y cena dejan las bebidas al final aunque tengan más platos',async()=>{
+ const {foodSections,foods}=await import('../worker/model.js');
+ const s=newGroup();
+ for(const type of ['lunch','dinner']){
+   const items={primero:[item('a','Pasta')],postre:[item('b','Café')],maridajes:[item('c','Agua'),item('d','Agua con gas'),item('e','Vino'),item('f','Cerveza'),item('g','Refrescos'),item('h','Kombucha')]};
+   applyAction(s,{type:'setMeal',mealId:'31-'+type,expectedVersion:0,fields:{},items},actor('f1'));
+ }
+ const sections=foodSections(statisticsSnapshot(s,actor('f1')).meals);
+ assert.deepEqual(sections.map(s=>s.key),['lunch','dinner']);
+ for(const {groups} of sections){
+   assert.deepEqual(groups.map(g=>foods[g.id][0]),['Pasta','Agua','Café','Cerveza','Refrescos','Sin clasificar','Vino']);
+   assert.equal(groups[1].entries.length,2);
+   assert.ok(groups.slice(1).every(g=>g.drink));
+ }
+});
