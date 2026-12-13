@@ -73,7 +73,8 @@ export function statisticsSnapshot(state,actor){
     const proposers=item.excluded?[]:state.families.filter(f=>state.preferences[f.id][meal.id].items[course].some(i=>!i.excluded&&!isStarter(meal,course,i)&&dishVoteKey(meal.id,course,i.text)===key));
     const ids=new Set([...(state.dishVotes[key]??[]),...proposers.map(f=>f.id)]);
     const voters=item.excluded?[]:state.families.filter(f=>ids.has(f.id));
-    return {...item,votes:voters.length,voted:!item.excluded&&ids.has(actor.familyId),proposed:proposers.some(f=>f.id===actor.familyId),supporters:voters.map(f=>f.name),matchingFamilies:proposers.length};
+    const foodKey='dish:'+normalizedDish(item.text);
+    return {...item,food:state.foodLabels?.[foodKey]??foodIndex(item.text),votes:voters.length,voted:!item.excluded&&ids.has(actor.familyId),proposed:proposers.some(f=>f.id===actor.familyId),supporters:voters.map(f=>f.name),matchingFamilies:proposers.length};
   })]))}))}))};
 }
 function removeOrphanVotes(state){
@@ -89,6 +90,16 @@ export function applyAction(state,a,actor){
     if(a.expectedVersion!==own.version)fail('Los datos de tu familia han cambiado en otro dispositivo. Revisa y vuelve a guardar.',409);
     const name=text(a.name,50);if(!name)fail('Escribe el nombre de tu familia.');
     Object.assign(own,{name,adults:count(a.adults),children:count(a.children),notes:text(a.notes??'',1000),version:own.version+1});return state;
+  }
+  if(a.type==='classifyFood'){
+    const name=normalizedDish(text(a.name));
+    if(!name||!Number.isInteger(a.index)||a.index<0||a.index>=foods.length)fail('Revisa el alimento.');
+    if(!state.meals.some(m=>coursesForMeal(m).some(c=>state.preferences[own.id][m.id].items[c].some(i=>!i.excluded&&normalizedDish(i.text)===name&&!isStarter(m,c,i)))))fail('Solo puedes clasificar platos de tu menú.',403);
+    state.foodLabels??={};
+    const key='dish:'+name;
+    if((state.foodLabels[key]??foodIndex(name))!==a.previous)fail('La categoría ha cambiado. Vuelve a elegirla.',409);
+    state.foodLabels[key]=a.index;
+    return state;
   }
   if(a.type==='voteDish'){
     const meal=state.meals.find(m=>m.id===a.mealId);
@@ -138,4 +149,64 @@ export function votingDishes(meal,course){
     }
   }
   return [...dishes.values()].sort((a,b)=>b.item.votes-a.item.votes||a.item.text.localeCompare(b.item.text,'es',{sensitivity:'base'}));
+}
+
+// The icon order matches the food atlas. First matching ingredient wins.
+export const foods=[
+ ['Pollo','#d59b23','pollos?|gallinas?|alitas?|nuggets?|pechugas?'],
+ ['Cerdo','#d98298','cerdo|cochinillo|panceta|bacon|beicon|torreznos?|costillas?|puerco|lechon|secreto iberico|presa iberica|lomo'],
+ ['Ternera','#c86641','ternera|ternero|vaca|vacuno|buey|entrecot|chuleton|cachopos?|carne|filetes?'],
+ ['Cordero','#a85e42','cordero|lechazo|cabrito'],
+ ['Pavo','#bd7c36','pavo'],
+ ['Conejo','#bc8282','conejo'],
+ ['Pescado','#429bc4','pescados?|merluza|salmon|dorada|lubina|atun|bonito|bacalao|sardinas?|anchoas?|boquerones|rape|trucha|emperador|lenguado|rodaballo|sushi'],
+ ['Marisco','#e8755a','mariscos?|langostinos?|gambas?|gambones?|mejillones?|almejas?|ostras?|calamares?|sepia|cangrejos?|zamburinas?|vieiras?|bogavante'],
+ ['Pulpo','#9c76bd','pulpo'],
+ ['Verduras','#699c39','verduras?|vegetales?|brocoli|zanahorias?|cogollos?|tomates?|pimientos?|alcachofas?|judias verdes|esparragos?|calabacin|berenjenas?|aceitunas?|aguacates?|guacamole|pisto|espinacas?|coliflor|lechuga|pepinos?|calabaza|cebolla'],
+ ['Frutas','#dc6058','frutas?|manzanas?|naranjas?|uvas?|peras?|fresas?|platanos?|pina|sandia|melon|mandarinas?|kiwis?'],
+ ['Setas','#a57854','setas?|hongos?|champinones?|boletus|niscalos?'],
+ ['Legumbres','#b08047','legumbres?|humm?us|lentejas?|garbanzos?|judias|alubias?|fabada|cocido|guisantes?'],
+ ['Arroz','#bb982f','arroz|arroces|paellas?|risott?os?'],
+ ['Pasta','#d79b21','pasta|macarrones|espaguetis?|spaghetti|lasagna|lasana|canelones|tallarines|raviolis?|fideua|fideos'],
+ ['Pan','#c38e49','pan|tostas?|tostadas?|bocadillos?|sandwich(es)?|bocatas?|migas|nachos|empanadas?|empanadillas?'],
+ ['Huevos','#dbaa22','huevos?|tortillas?|revueltos?'],
+ ['Patatas','#c29149','patatas?|papas?|bravas'],
+ ['Frutos secos','#af7337','frutos secos|almendras?|nueces|cacahuetes|avellanas?|pistachos?'],
+ ['Lácteos','#e3b51d','leche|quesos?|yogur(es)?|yogurt|lacteos|mantequilla|nata|cuajada'],
+ ['Pizza','#d65d37','pizzas?'],
+ ['Hamburguesa','#ae7237','hamburguesas?|burgers?'],
+ ['Sopa','#ce7942','sopas?|cremas?|caldos?|gazpacho|salmorejo|pures?|consome'],
+ ['Ensalada','#449d65','ensaladas?|ensaladillas?'],
+ ['Embutidos','#bf5553','embutidos?|chorizos?|salchichas?|jamon|fuet|salchichon|lomo embuchado|morcillas?|pate|salami'],
+ ['Dulces','#cd769d','tartas?|pasteles?|dulces?|postres?|turrones|turron|bizcochos?|flan|churros|bolleria|galletas?|roscon|polvorones|croissants?|tortitas|brownies?'],
+ ['Chocolate','#83513e','chocolate|cacao|bombones'],
+ ['Helado','#a077c4','helados?|sorbetes?'],
+ ['Agua','#549ed1','agua'],
+ ['Refrescos','#db6548','refrescos?|coca ?cola|fanta|zumos?|limonada|tonica|sprite'],
+ ['Café','#805c42','cafe|te|infusiones?|manzanilla'],
+ ['Vino','#994366','vinos?|tinto|rioja|cava|champan|sidra|sangria|verdejo|ribera|albarino'],
+ ['Cerveza','#d19a26','cervezas?|birras?|canas?'],
+ ['Sin clasificar','#83908f','']
+];
+const foodRules=foods.slice(0,-1).map(([, ,words])=>new RegExp('\\b(?:'+words+')\\b'));
+export function foodIndex(name){
+ const value=normalizedDish(name).replace(/[^a-z0-9]+/g,' ').trim();
+ if(/^humm?us\b/.test(value))return 12;
+ if(/^tortilla (de )?(patatas?|espanola)\b/.test(value))return 17;
+ if(/^costillas? de (ternera|cordero|pavo)\b/.test(value))return foodIndex(value.split(' ')[2]);
+ let best=Infinity,index=foods.length-1;
+ foodRules.forEach((rule,i)=>{const pos=value.search(rule);if(pos>=0&&pos<best){best=pos;index=i;}});
+ return index;
+}
+export function foodGroups(meals){
+ const groups=new Map();
+ for(const meal of meals)for(const course of coursesForMeal(meal)){
+   for(const {item} of votingDishes(meal,course)){
+     if(!item.votes)continue;
+     const id=item.food??foodIndex(item.text);
+     if(!groups.has(id))groups.set(id,{id,entries:[]});
+     groups.get(id).entries.push({item,type:meal.type});
+   }
+ }
+ return [...groups.values()].sort((a,b)=>b.entries.length-a.entries.length||foods[a.id][0].localeCompare(foods[b.id][0],'es'));
 }

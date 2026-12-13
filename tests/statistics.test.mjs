@@ -92,3 +92,25 @@ test('Una fila por plato activo y apartado, con el total compartido y un destino
  vote(state,'f3',familyId,dish.id);assert.deepEqual(rows().map(r=>r.item.text),['Pan','Queso','Aguacate']);
  vote(state,'f3',familyId,dish.id,false);assert.deepEqual(rows().map(r=>r.item.text),['Pan','Aguacate','Queso']);
 });
+
+test('Los 34 personajes clasifican por un único ingrediente principal',async()=>{
+ const {foodIndex,foods}=await import('../worker/model.js');
+ assert.equal(foods.length,34);
+ for(const [name,label] of Object.entries({'Costilla de cerdo':'Cerdo','Hamburguesa de ternera con queso':'Hamburguesa','Paella mixta':'Arroz','Arroz con pollo':'Arroz','Canelones o Lasagna':'Pasta','Lasaña':'Pasta','Chiquillos':'Sin clasificar','Cogollos "Gonzalo"':'Verduras','Pollo con verduras':'Pollo','Pizzas':'Pizza','Torreznos':'Cerdo','Hummus + Zanahorias':'Legumbres'})){
+   assert.equal(foods[foodIndex(name)][0],label,name);
+ }
+});
+test('La gráfica cuenta platos activos, sin duplicar votos, y recuerda correcciones compartidas',async()=>{
+ const {foodGroups,foods}=await import('../worker/model.js');
+ const state=newGroup();
+ edit(state,'f1',[item('a','Paella'),item('b','Arroz negro'),item('c','Especial de casa'),item('d','Pavo',true)]);
+ edit(state,'f2',[item('e','PAELLA')]);
+ const rows=()=>foodGroups([shared(state,'f2')]).map(g=>[foods[g.id][0],g.entries.length]);
+ assert.deepEqual(rows(),[['Arroz',2],['Sin clasificar',1]]);
+ const action={type:'classifyFood',name:'Especial de casa',index:13,previous:33};
+ assert.throws(()=>applyAction(state,action,actor('f2')),e=>e.status===403);
+ applyAction(state,action,actor('f1'));
+ assert.deepEqual(rows(),[['Arroz',3]]);
+ assert.throws(()=>applyAction(state,action,actor('f1')),e=>e.status===409);
+ assert.equal(shared(state).families[0].items.aperitivos[0].votes,2);
+});

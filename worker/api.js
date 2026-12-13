@@ -108,7 +108,7 @@ async function handleApi(request,env){try{
     const action=config&&b.action?.type==='family'?{...b.action,name:config.users.find(u=>u.familyId===actor.familyId).name}:b.action;
     const state=applyAction(upgradeState(JSON.parse(current.data)),action,actor);
     const result=await env.DB.prepare('UPDATE hm_rooms SET data = ?, revision = revision + 1 WHERE id = ? AND revision = ?').bind(JSON.stringify(state),roomId,current.revision).run();
-    if(result.meta.changes===1)return json({...envelope({data:JSON.stringify(state),revision:current.revision+1},actor,config),...(action.type==='voteDish'?{statistics:statisticsSnapshot(useConfiguredNames(state,config),actor)}:{})});
+    if(result.meta.changes===1)return json({...envelope({data:JSON.stringify(state),revision:current.revision+1},actor,config),...(['voteDish','classifyFood'].includes(action.type)?{statistics:statisticsSnapshot(useConfiguredNames(state,config),actor)}:{})});
     current=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
   }
   throw new InputError('Hay varios cambios a la vez. Tus textos siguen aquí: vuelve a guardar.',409);

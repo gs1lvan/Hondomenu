@@ -9,6 +9,7 @@ for(const [url,file,type] of [['/','index.html','text/html'],['/style.css','styl
 assets['/model.js']={body:model,type:'text/javascript; charset=utf-8'};
 assets['/manifest.webmanifest']={body:await readFile(resolve(root,'public/manifest.webmanifest'),'utf8'),type:'application/manifest+json; charset=utf-8'};
 for(const file of ['icon-casa-v1-48.png','icon-casa-v1-180.png','icon-casa-v1-192.png','icon-casa-v1-512.png','icon-casa-v1-maskable-512.png'])assets['/'+file]={body:(await readFile(resolve(root,'public',file))).toString('base64'),type:'image/png',binary:true};
+assets['/alimentos.webp']={body:(await readFile(resolve(root,'public/alimentos.webp'))).toString('base64'),type:'image/webp',binary:true};
 assets['/dias-sierra-navidad.webp']={body:(await readFile(resolve(root,'public/dias-sierra-navidad.webp'))).toString('base64'),type:'image/webp',binary:true};
 assets['/llegada-casa.webp']={body:(await readFile(resolve(root,'public/llegada-casa.webp'))).toString('base64'),type:'image/webp',binary:true};
 assets['/llegada-paisaje.webp']={body:(await readFile(resolve(root,'public/llegada-paisaje.webp'))).toString('base64'),type:'image/webp',binary:true};
