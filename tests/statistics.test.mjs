@@ -129,3 +129,16 @@ test('Los aperitivos conservan su turno sin repetirse en comida y cena',async()=
  assert.deepEqual(sections.map(s=>s.groups.flatMap(g=>g.entries).length),[1,2,1,1]);
  assert.deepEqual(sections[1].groups[0].entries.map(e=>e.type),['lunch','dinner']);
 });
+
+test('El corte no determina el animal y la gráfica reúne filetes y alitas de pollo',async()=>{
+ const {foodIndex,foods,foodSections}=await import('../worker/model.js');
+ for(const [name,label] of Object.entries({
+   'Filetes de pollo':'Pollo','Filete de ternera':'Ternera','Filetes de merluza':'Pescado',
+   'Pechuga de pavo':'Pavo','Costillas de cordero':'Cordero','Costilla de cerdo':'Cerdo',
+   'Filetes':'Sin clasificar','Hamburguesa de pollo':'Hamburguesa','Arroz con filetes de pollo':'Arroz'
+ }))assert.equal(foods[foodIndex(name)][0],label,name);
+ const state=newGroup();
+ edit(state,'f1',[],{items:{segundo:[item('a','Filetes de pollo'),item('b','Alitas de pollo 🍗')]}});
+ const [{groups}]=foodSections([shared(state)]);
+ assert.deepEqual(groups.map(g=>[foods[g.id][0],g.entries.length]),[['Pollo',2]]);
+});

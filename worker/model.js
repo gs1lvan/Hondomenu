@@ -155,7 +155,7 @@ export function votingDishes(meal,course){
 export const foods=[
  ['Pollo','#d59b23','pollos?|gallinas?|alitas?|nuggets?|pechugas?'],
  ['Cerdo','#d98298','cerdo|cochinillo|panceta|bacon|beicon|torreznos?|costillas?|puerco|lechon|secreto iberico|presa iberica|lomo'],
- ['Ternera','#c86641','ternera|ternero|vaca|vacuno|buey|entrecot|chuleton|cachopos?|carne|filetes?'],
+ ['Ternera','#c86641','ternera|ternero|vaca|vacuno|buey|entrecot|chuleton|cachopos?'],
  ['Cordero','#a85e42','cordero|lechazo|cabrito'],
  ['Pavo','#bd7c36','pavo'],
  ['Conejo','#bc8282','conejo'],
@@ -193,9 +193,10 @@ export function foodIndex(name){
  const value=normalizedDish(name).replace(/[^a-z0-9]+/g,' ').trim();
  if(/^humm?us\b/.test(value))return 12;
  if(/^tortilla (de )?(patatas?|espanola)\b/.test(value))return 17;
- if(/^costillas? de (ternera|cordero|pavo)\b/.test(value))return foodIndex(value.split(' ')[2]);
+ // A cut describes the preparation. Let its explicit ingredient decide.
+ const ingredient=value.replace(/\b(?:filetes?|filetitos?|pechugas?|alitas?|costillas?|costillares?|lomos?|solomillos?|chuletas?|escalopes?|carne(?: picada)?) (?:de |del )/g,' ');
  let best=Infinity,index=foods.length-1;
- foodRules.forEach((rule,i)=>{const pos=value.search(rule);if(pos>=0&&pos<best){best=pos;index=i;}});
+ foodRules.forEach((rule,i)=>{const pos=ingredient.search(rule);if(pos>=0&&pos<best){best=pos;index=i;}});
  return index;
 }
 function foodGroups(meals,section){
