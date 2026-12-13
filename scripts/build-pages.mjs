@@ -14,13 +14,19 @@ const names=['app.js','model.js','config.js','style.css','arrival.js','arrival.c
 const contents=await Promise.all(names.map(name=>readFile(resolve(out,name),'utf8')));
 const version=createHash('sha256').update(contents.join('\n')).digest('hex').slice(0,12);
 for(let i=0;i<names.length;i++){
-  const name=names[i],dot=name.lastIndexOf('.');
-  const versioned=name.slice(0,dot)+'.'+version+name.slice(dot);
+  const name=names[i];
   let content=contents[i];
-  if(name==='app.js')content=content.replace("'./model.js'","'./model."+version+".js'").replace("'./config.js'","'./config."+version+".js'").replace("'./arrival.js'","'./arrival."+version+".js'").replace("'./tutorial.js'","'./tutorial."+version+".js'").replace("'./shopping.js'","'./shopping."+version+".js'");
-  if(name==='arrival.js')content=content.replaceAll("'./arrival-motion.js'","'./arrival-motion."+version+".js'");
-  await writeFile(resolve(out,versioned),content);
-  html=html.replaceAll('./'+name,'./'+versioned);
+  // Stable paths remain available when a phone still has the previous HTML.
+  for(const file of names){
+    if(file.endsWith('.js'))content=content.replaceAll("'./"+file+"'","'./"+file+"?v="+version+"'");
+  }
+  await writeFile(resolve(out,name),content);
+  html=html.replaceAll('./'+name,'./'+name+'?v='+version);
+  // Keep the entry points referenced by existing installations working.
+  for(const old of ['6b9c14b9958c','2a7f26f0dacb','b394c11f12cf','641a2b73fe2d','e5f405305ecc','0a701ad2af8d']){
+    const dot=name.lastIndexOf('.');
+    await writeFile(resolve(out,name.slice(0,dot)+'.'+old+name.slice(dot)),content);
+  }
 }
 await writeFile(resolve(out,'index.html'),html);
 if(/(?:src|href)=["']\//.test(html))throw new Error('Las rutas de Pages deben ser relativas.');

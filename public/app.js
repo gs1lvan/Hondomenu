@@ -35,13 +35,13 @@ const navigation=$('#navigation');
 
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6500);}
 function saveAccess(){try{localStorage.setItem(storage,JSON.stringify(access));}catch{toast('No se pudo recordar la sesión. Podrás volver a entrar con tu palabra de acceso.');}}
-async function request(path,body,token=access?.token){
-  let response;try{response=await fetch(API_BASE+path,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});}catch{throw new Error(body?'No se ha podido guardar. Comprueba tu conexión e inténtalo de nuevo.':'No se pudo cargar la información. Comprueba tu conexión e inténtalo de nuevo.');}
+async function request(path,body,token=access?.token,signal){
+  let response;try{response=await fetch(API_BASE+path,{signal,method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});}catch{throw new Error(body?'No se ha podido guardar. Comprueba tu conexión e inténtalo de nuevo.':'No se pudo cargar la información. Comprueba tu conexión e inténtalo de nuevo.');}
   let data;try{data=await response.json();}catch{throw new Error('No se pudo conectar con el menú.');}
   if(!response.ok){const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;throw e;}return data;
 }
 function accept(data){if(data.revision>=revision){state=data.state;revision=data.revision;access.admin=!!data.admin;access.familyId=data.familyId;}online=true;}
-async function refresh(renderChanges=true){if(!access?.token||busy||document.hidden||tutorial.isOpen())return;if(view==='statistics'||view==='shopping'){try{await loadStatistics(renderChanges);}catch{online=false;sync();}return;}try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!navigation?.open&&!tutorial.isOpen()&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
+async function refresh(renderChanges=true){if(!access?.token||!state||busy||document.hidden||tutorial.isOpen())return;if(view==='statistics'||view==='shopping'){try{await loadStatistics(renderChanges);}catch{online=false;sync();}return;}try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!navigation?.open&&!tutorial.isOpen()&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
 const button=(label,action,classes='btn',attrs='')=>`<button type="button" class="${classes}" data-do="${action}" ${attrs}>${label}</button>`;
 const errorNode='<p id="form-error" class="form-error" role="alert"></p>';
 function headerDescription(){return {'31':'Cena de Nochevieja junto al ventanal, con uvas y la sierra de Madrid al atardecer','1':'Mesa familiar en el porche de una casa rural con vistas a la sierra de Madrid','2':'Cazuela y pan junto a un ventanal con vistas a la sierra de Madrid','3':'Desayuno de café y tostadas al amanecer con vistas a la sierra de Madrid'}[day];}
@@ -250,6 +250,7 @@ document.addEventListener('input',event=>{
 document.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.target.matches('.dish-text')){event.preventDefault();editDish(event.target,'add');}});
 document.addEventListener('click',async event=>{
   const target=event.target.closest('[data-do]');if(!target||target.disabled)return;const d=target.dataset;
+  if(d.do==='retry-start'){target.disabled=true;target.textContent='Conectando…';await init();return;}
   if(d.do==='navigation')return openNavigation();
   if(d.do==='navigation-close')return navigation.close();
   if(target.closest('#navigation'))navigation.close();
@@ -311,10 +312,28 @@ document.addEventListener('submit',async event=>{
 });
 window.addEventListener('beforeunload',event=>{if([...drafts.values()].some(d=>d.dirty)){event.preventDefault();event.returnValue='';}});
 async function init(){
-  try{access=JSON.parse(localStorage.getItem(storage)||'null');}catch{access=null;}
-  // Old family links no longer grant access: this version always uses a login.
-  if(location.hash)history.replaceState(null,'',location.pathname+location.search);
-  if(access?.token){try{const data=await request(`/api/groups/${access.roomId}`);accept(data);}catch{forgetSession();}}
-  render();await finishBootSplash();void maybeShowTutorial();
+  try{
+    try{access=JSON.parse(localStorage.getItem(storage)||'null');}catch{access=null;}
+    if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+    if(access?.token){
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),8000);
+      try{
+        const data=await request(`/api/groups/${access.roomId}`,undefined,access.token,controller.signal);
+        accept(data);
+      }catch(error){
+        if(error.status===401||error.status===403||error.status===404)forgetSession();
+        else throw error;
+      }finally{clearTimeout(timeout);}
+    }
+    render();
+  }catch{
+    state=null;
+    app.innerHTML='<section class="entry-card"><h1>HondoMenú</h1><p role="alert">No se pudo abrir el menú. Comprueba tu conexión y vuelve a intentarlo.</p><button class="btn" type="button" data-do="retry-start">Reintentar</button></section>';
+  }finally{
+    await finishBootSplash();
+    app.setAttribute('aria-busy','false');
+  }
+  if(state)void maybeShowTutorial();
 }
 init();setInterval(()=>refresh(),6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});window.addEventListener('online',()=>refresh());window.addEventListener('offline',()=>{online=false;sync();});

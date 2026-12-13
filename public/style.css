@@ -267,3 +267,5 @@ html.is-loading body{overflow:hidden}
 @media(max-width:390px){.food-group summary{gap:5px;font-size:.88rem}}
 .food-section h3{margin:0 0 6px;font:inherit;font-weight:700;font-size:1.05rem;color:var(--green)}
 .food-section+.food-section{margin-top:14px;padding-top:14px;border-top:1px solid #cedbcf}
+.boot-retry{color:#fff4df;padding:12px;animation:show-retry 0s 10s backwards}
+@keyframes show-retry{from{visibility:hidden}to{visibility:visible}}
