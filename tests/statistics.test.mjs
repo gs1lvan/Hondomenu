@@ -93,9 +93,9 @@ test('Una fila por plato activo y apartado, con el total compartido y un destino
  vote(state,'f3',familyId,dish.id,false);assert.deepEqual(rows().map(r=>r.item.text),['Pan','Aguacate','Queso']);
 });
 
-test('Los 34 personajes clasifican por un único ingrediente principal',async()=>{
+test('Los 35 personajes clasifican por un único ingrediente principal',async()=>{
  const {foodIndex,foods}=await import('../worker/model.js');
- assert.equal(foods.length,34);
+ assert.equal(foods.length,35);
  for(const [name,label] of Object.entries({'Costilla de cerdo':'Cerdo','Hamburguesa de ternera con queso':'Hamburguesa','Paella mixta':'Arroz','Arroz con pollo':'Arroz','Canelones o Lasagna':'Pasta','Lasaña':'Pasta','Chiquillos':'Sin clasificar','Cogollos "Gonzalo"':'Verduras','Pollo con verduras':'Pollo','Pizzas':'Pizza','Torreznos':'Cerdo','Hummus + Zanahorias':'Legumbres'})){
    assert.equal(foods[foodIndex(name)][0],label,name);
  }
@@ -141,4 +141,10 @@ test('El corte no determina el animal y la gráfica reúne filetes y alitas de p
  edit(state,'f1',[],{items:{segundo:[item('a','Filetes de pollo'),item('b','Alitas de pollo 🍗')]}});
  const [{groups}]=foodSections([shared(state)]);
  assert.deepEqual(groups.map(g=>[foods[g.id][0],g.entries.length]),[['Pollo',2]]);
+});
+test('Nachos tiene icono propio sin cambiar las categorías guardadas',async()=>{
+ const {foods,foodIndex}=await import('../worker/model.js');
+ for(const name of ['Nachos Guacamole "Grinch"','NACHOS con queso','Totopos'])assert.equal(foods[foodIndex(name)][0],'Nachos');
+ assert.equal(foodIndex('Pan'),15);
+ assert.equal(foodIndex('Especial de casa'),33);
 });

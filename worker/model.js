@@ -168,7 +168,7 @@ export const foods=[
  ['Legumbres','#b08047','legumbres?|humm?us|lentejas?|garbanzos?|judias|alubias?|fabada|cocido|guisantes?'],
  ['Arroz','#bb982f','arroz|arroces|paellas?|risott?os?'],
  ['Pasta','#d79b21','pasta|macarrones|espaguetis?|spaghetti|lasagna|lasana|canelones|tallarines|raviolis?|fideua|fideos'],
- ['Pan','#c38e49','pan|tostas?|tostadas?|bocadillos?|sandwich(es)?|bocatas?|migas|nachos|empanadas?|empanadillas?'],
+ ['Pan','#c38e49','pan|tostas?|tostadas?|bocadillos?|sandwich(es)?|bocatas?|migas|empanadas?|empanadillas?'],
  ['Huevos','#dbaa22','huevos?|tortillas?|revueltos?'],
  ['Patatas','#c29149','patatas?|papas?|bravas'],
  ['Frutos secos','#af7337','frutos secos|almendras?|nueces|cacahuetes|avellanas?|pistachos?'],
@@ -186,17 +186,19 @@ export const foods=[
  ['Café','#805c42','cafe|te|infusiones?|manzanilla'],
  ['Vino','#994366','vinos?|tinto|rioja|cava|champan|sidra|sangria|verdejo|ribera|albarino'],
  ['Cerveza','#d19a26','cervezas?|birras?|canas?'],
- ['Sin clasificar','#83908f','']
+ ['Sin clasificar','#83908f',''],
+ ['Nachos','#e9a323','nachos?|totopos?']
 ];
-const foodRules=foods.slice(0,-1).map(([, ,words])=>new RegExp('\\b(?:'+words+')\\b'));
+const unknownFood=foods.findIndex(([, ,words])=>!words);
+const foodRules=foods.map(([, ,words])=>words&&new RegExp('\\b(?:'+words+')\\b'));
 export function foodIndex(name){
  const value=normalizedDish(name).replace(/[^a-z0-9]+/g,' ').trim();
  if(/^humm?us\b/.test(value))return 12;
  if(/^tortilla (de )?(patatas?|espanola)\b/.test(value))return 17;
  // A cut describes the preparation. Let its explicit ingredient decide.
  const ingredient=value.replace(/\b(?:filetes?|filetitos?|pechugas?|alitas?|costillas?|costillares?|lomos?|solomillos?|chuletas?|escalopes?|carne(?: picada)?) (?:de |del )/g,' ');
- let best=Infinity,index=foods.length-1;
- foodRules.forEach((rule,i)=>{const pos=ingredient.search(rule);if(pos>=0&&pos<best){best=pos;index=i;}});
+ let best=Infinity,index=unknownFood;
+ foodRules.forEach((rule,i)=>{if(!rule)return;const pos=ingredient.search(rule);if(pos>=0&&pos<best){best=pos;index=i;}});
  return index;
 }
 function foodGroups(meals,section){
