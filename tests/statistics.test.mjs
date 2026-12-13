@@ -95,9 +95,9 @@ test('Una fila por plato activo y apartado, con el total compartido y un destino
  vote(state,'f3',familyId,dish.id,false);assert.deepEqual(rows().map(r=>r.item.text),['Pan','Aguacate','Queso']);
 });
 
-test('Los 42 personajes clasifican por un único ingrediente principal',async()=>{
+test('Los 44 personajes clasifican por un único ingrediente principal',async()=>{
  const {foodIndex,foods}=await import('../worker/model.js');
- assert.equal(foods.length,42);
+ assert.equal(foods.length,44);
  for(const [name,label] of Object.entries({'Costilla de cerdo':'Cerdo','Hamburguesa de ternera con queso':'Hamburguesa','Paella mixta':'Arroz','Arroz con pollo':'Arroz','Canelones o Lasagna':'Pasta','Lasaña':'Pasta','Chiquillos':'Sin clasificar','Cogollos "Gonzalo"':'Verduras','Pollo con verduras':'Pollo','Pizzas':'Pizza','Torreznos':'Cerdo','Hummus + Zanahorias':'Legumbres'})){
    assert.equal(foods[foodIndex(name)][0],label,name);
  }
@@ -245,4 +245,17 @@ test('Caldos, sopitas y consomés comparten la barra de Sopa y mantienen sus nom
  assert.equal(foods[groups[0].id][0],'Sopa');
  assert.equal(groups[0].entries.length,names.length-1); // Consomé y Consome ya se unifican por tilde.
  assert.ok(groups[0].entries.some(e=>e.item.text==='Caldito calentito'));
+});
+
+test('Vino, champán y sidra tienen barras propias y la gráfica respeta los nombres',async()=>{
+ const model=await import('../worker/model.js');
+ const s=newGroup();
+ edit(s,'f1',[],{items:{primero:[item('a','Consomé'),item('b','Sopita')],maridajes:[item('c','Vino tinto'),item('d','Champán'),item('e','Sidra natural'),item('f','Cava')]}});
+ const meals=[shared(s)];
+ const groups=model.foodSections(meals)[0].groups;
+ assert.deepEqual(groups.filter(g=>g.drink).map(g=>model.foods[g.id][0]).sort(),['Champán','Sidra','Vino']);
+ const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
+ const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dailyFoods('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,day:'31',typeNames:{lunch:'Comida'},meals,esc:v=>v});
+ for(const name of ['Consomé','Sopita','Vino tinto','Champán','Sidra natural','Cava'])assert.ok(html.split('</summary>').some(part=>part.split('<summary>').at(-1).includes('<span>'+name)||part.includes(' · '+name+'</span>')),name);
+ assert.ok(html.includes('champan-icon')&&html.includes('sidra-icon'));
 });

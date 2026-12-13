@@ -241,7 +241,7 @@ export const foods=[
  ['Agua','#549ed1','agua'],
  ['Refrescos','#db6548','refrescos?|coca ?cola|fanta|zumos?|limonada|tonica|sprite'],
  ['Café','#805c42','cafe|te|infusiones?|manzanilla'],
- ['Vino','#994366','vinos?|tinto|rioja|cava|champan|sidra|sangria|verdejo|ribera|albarino'],
+ ['Vino','#994366','vinos?|tinto|rioja|sangria|verdejo|ribera|albarino'],
  ['Cerveza','#d19a26','cervezas?|birras?|canas?'],
  ['Sin clasificar','#83908f',''],
  ['Nachos','#e9a323','nachos?|totopos?'],
@@ -251,7 +251,9 @@ export const foods=[
  ['Snacks','#e95840','snacks?|snaks?|chips|patatas de bolsa|gusanitos|palomitas'],
  ['Granada','#bf2544','granadas?'],
  ['Perritos calientes','#c97032','perritos?(?: calientes?)?|hot ?dogs?'],
- ['Gofres','#d69c31','gofres?|waffles?']
+ ['Gofres','#d69c31','gofres?|waffles?'],
+ ['Champán','#d5a233','champan|champagne|champana|champanes|cavas?'],
+ ['Sidra','#619536','sidras?']
 ];
 const unknownFood=foods.findIndex(([, ,words])=>!words);
 const foodRules=foods.map(([, ,words])=>words&&new RegExp('\\b(?:'+words+')\\b'));
@@ -268,7 +270,7 @@ export function foodIndex(name){
    }});
  return index;
 }
-const drinkCategories=new Set(['Agua','Refrescos','Café','Cerveza','Vino']);
+const drinkCategories=new Set(['Agua','Refrescos','Café','Cerveza','Vino','Champán','Sidra']);
 function foodGroups(meals,section){
  const groups=new Map();
  for(const meal of meals)for(const course of coursesForMeal(meal)){
