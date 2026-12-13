@@ -1,4 +1,4 @@
-import {DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish} from './model.js';
+import {DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish,votingDishes} from './model.js';
 import {API_BASE} from './config.js';
 import {shoppingDays,courseWinners,shoppingChoice} from './shopping.js';
 import {playArrivalIntro} from './arrival.js';
@@ -137,19 +137,25 @@ async function loadStatistics(renderChanges=true){
   const data=await request(`/api/groups/${access.roomId}/statistics`);
   if(data.revision<statisticsRevision)return;
   const changed=JSON.stringify(statistics)!==JSON.stringify(data.statistics)||!!shoppingError;shoppingError='';statistics=data.statistics;statisticsRevision=data.revision;online=true;
-  if((view==='statistics'||view==='shopping')&&renderChanges&&!navigation?.open&&(changed||statisticsRenderedRevision!==statisticsRevision||view==='statistics'&&!$('#statistics-families')||view==='shopping'&&!$('#shopping-days')))render();else sync();
+  if((view==='statistics'||view==='shopping')&&renderChanges&&!navigation?.open&&(changed||statisticsRenderedRevision!==statisticsRevision||view==='statistics'&&!$('#voting-dishes')||view==='shopping'&&!$('#shopping-days')))render();else sync();
 }
 const supportIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
-function statsDish(item,course,familyId,meal){
-  const attrs=`data-family="${familyId}" data-course="${course}" data-item="${item.id}"`;
-  const count=`${item.votes} ${item.votes===1?'familia':'familias'}`;
-  return `<li class="stats-dish ${item.excluded?'excluded':''}"><div class="stats-dish-name"><span class="${item.matchingFamilies>1?'coincidence':''}">${esc(item.text)}</span>${item.excluded?'<small>Descartado</small>':''}</div>${item.excluded?'':`<button type="button" class="vote-btn stats-vote ${item.voted?'voted':''}" ${item.proposed?'disabled':'data-do="vote"'} ${attrs} aria-pressed="${item.voted}" aria-label="${item.proposed?'Tu menú ya apoya':item.voted?'Retirar mi apoyo a':'Apoyar'} ${esc(item.text)} · ${count}" title="${esc(item.supporters.length?item.supporters.join(', '):'Todavía sin apoyos')}">${supportIcon}<span aria-hidden="true">${item.votes}</span></button>`}</li>`;
+function statsDish({item,familyId},course){
+  const count=`${item.votes} ${item.votes===1?'apoyo':'apoyos'}`;
+  const label=item.proposed?'Tu menú ya apoya':item.voted?'Retirar mi apoyo a':'Apoyar';
+  return `<li class="stats-dish"><div class="stats-dish-name">${esc(item.text)}</div><button type="button" class="vote-btn stats-vote ${item.voted?'voted':''}" ${item.proposed?'disabled':'data-do="vote"'} data-family="${familyId}" data-course="${course}" data-item="${item.id}" aria-pressed="${item.voted}" aria-label="${label} ${esc(item.text)} · ${count}" title="${item.proposed?'Ya está en tu menú':count}">${supportIcon}<span aria-hidden="true">${item.votes}</span></button></li>`;
+}
+function votingList(meal){
+  return coursesForMeal(meal).map(course=>{
+    const dishes=votingDishes(meal,course);
+    return dishes.length?`<section class="stats-course"><h3>${summaryCourseNames[course]}</h3><ul>${dishes.map(dish=>statsDish(dish,course)).join('')}</ul></section>`:'';
+  }).join('')||'<p class="empty-dishes">Todavía no hay platos para votar.</p>';
 }
 const summaryCourseNames={breakfast:'Desayunos',aperitivos:'Aperitivos',primero:'Primeros',segundo:'Segundos',postre:'Postres',maridajes:'Maridajes'};
 function dailyPopular(meals,expanded=false){
   return `<details class="daily-popular" data-day="${day}"${expanded?' open':''}><summary class="daily-popular-summary"><h2 id="daily-popular-title">Más apoyados del día</h2></summary><p class="daily-popular-date">${DAYS.find(d=>d.id===day).label}</p><p class="daily-popular-hint">Los platos con más votos de cada apartado. Los empates se muestran juntos.</p><div class="popular-meals">${meals.map(meal=>`<section class="popular-meal"><h3>${typeNames[meal.type]}</h3>${coursesForMeal(meal).map(course=>{
     const winners=courseWinners(meal,course);
-    return `<section class="popular-course"><h4>${summaryCourseNames[course]}</h4>${winners.length?`<ul>${winners.map(item=>`<li><strong>${esc(item.text)}</strong><span>${item.votes} ${item.votes===1?'familia':'familias'}</span></li>`).join('')}</ul>`:'<p class="no-votes">Sin votos todavía</p>'}</section>`;
+    return `<section class="popular-course"><h4>${summaryCourseNames[course]}</h4>${winners.length?`<ul>${winners.map(item=>`<li><strong>${esc(item.text)}</strong><span>${item.votes} ${item.votes===1?'apoyo':'apoyos'}</span></li>`).join('')}</ul>`:'<p class="no-votes">Sin votos todavía</p>'}</section>`;
   }).join('')}</section>`).join('')}</div></details>`;
 }
 function renderStatistics(){
@@ -157,7 +163,7 @@ function renderStatistics(){
   const currentDay=DAYS.find(d=>d.id===day);if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
   const meal=statistics?.meals.find(m=>m.id===`${day}-${mealType}`),popular=$('.daily-popular');
   const popularOpen=popular?.dataset.day===day&&popular.open;
-  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Ver platos para votar</h1><p>Los gustos de cada familia</p></section>${statistics?dailyPopular(statistics.meals.filter(m=>m.day===day),popularOpen):''}<nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><p class="voting-hint">Tu menú ya cuenta. Pulsa ${supportIcon} para apoyar otros platos.</p><div class="statistics-families" id="statistics-families">${meal.families.map(family=>`<section class="family-menu" aria-labelledby="family-menu-${family.id}"><h3 class="family-menu-title" id="family-menu-${family.id}"><span class="family-dot ${family.id}" aria-hidden="true"></span>${esc(family.name)}</h3>${coursesForMeal(meal).map(course=>family.items[course].length?`<section class="stats-course"><h4>${COURSES[course]}</h4><ul>${family.items[course].map(item=>statsDish(item,course,family.id,meal)).join('')}</ul></section>`:'').join('')||'<p class="empty-dishes">Esta familia todavía no ha añadido platos.</p>'}</section>`).join('')}</div><p class="stats-legend"><span class="coincidence">Resaltado</span>: platos que coinciden entre familias.</p></section>`}${statusFooter()}`;
+  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Ver platos para votar</h1></section>${statistics?dailyPopular(statistics.meals.filter(m=>m.day===day),popularOpen):''}<nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><p class="voting-hint">Tu menú ya cuenta. Pulsa ${supportIcon} para apoyar otros platos.</p><div id="voting-dishes">${votingList(meal)}</div></section>`}${statusFooter()}`;
   sync();
 }
 function loadShoppingProgress(){

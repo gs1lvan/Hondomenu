@@ -78,3 +78,17 @@ test('Guardar otro apartado no da votos a las sugerencias iniciales',()=>{
  const menu=shared(state,'f1').families[0].items;
  assert.equal(menu.aperitivos[0].votes,0);assert.equal(menu.primero[0].votes,1);
 });
+
+test('Una fila por plato activo y apartado, con el total compartido y un destino válido para votar',async()=>{
+ const {votingDishes}=await import('../worker/model.js');
+ const state=newGroup();
+ edit(state,'f1',[item('a','Queso',true),item('b','Pan'),item('z','Sopa',true)]);
+ edit(state,'f2',[item('c','Queso'),item('d','  PÁN  '),item('e','Aguacate')]);
+ edit(state,'f3',[]);edit(state,'f4',[]);
+ const rows=()=>votingDishes(shared(state,'f3'),'aperitivos');
+ assert.deepEqual(rows().map(r=>r.item.text),['Aguacate','Pan','Queso']);
+ assert.equal(rows()[1].item.votes,2);
+ const {familyId,item:dish}=rows()[2];
+ vote(state,'f3',familyId,dish.id);assert.equal(rows()[2].item.votes,2);
+ vote(state,'f3',familyId,dish.id,false);assert.equal(rows()[2].item.votes,1);
+});

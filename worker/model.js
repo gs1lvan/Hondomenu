@@ -126,3 +126,16 @@ export function applyAction(state,a,actor){
   state.preferences[own.id][meal.id]={fields,items,version:saved.version+1,defaultsVersion:1};
   removeOrphanVotes(state);return state;
 }
+
+// Statistics already contain the full vote count for every occurrence.
+export function votingDishes(meal,course){
+  const dishes=new Map();
+  for(const family of meal.families){
+    for(const item of family.items[course]??[]){
+      const key=normalizedDish(item.text);
+      if(!key||item.excluded||dishes.has(key))continue;
+      dishes.set(key,{item,familyId:family.id});
+    }
+  }
+  return [...dishes.values()].sort((a,b)=>a.item.text.localeCompare(b.item.text,'es',{sensitivity:'base'}));
+}

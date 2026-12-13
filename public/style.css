@@ -54,11 +54,8 @@ main{padding-top:0}
 .statistics-card>h2{font-size:1.55rem;text-transform:none}
 .voting-hint{display:flex;align-items:center;gap:5px;font-size:.875rem;color:var(--muted);margin:6px 0 14px;line-height:1.4}
 .voting-hint svg{width:15px;height:15px;flex-shrink:0}
-.statistics-families{display:grid;gap:18px}
-.family-menu+.family-menu{border-top:1px solid var(--line);padding-top:16px}
-.family-menu-title{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:1.05rem;font-weight:650;line-height:1.4;color:var(--green);overflow-wrap:anywhere}
 .stats-course+.stats-course{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-.stats-course h4{margin:0 0 3px;font-size:.875rem;font-weight:650;line-height:1.4;color:var(--muted)}
+.stats-course h3{margin:0 0 5px;font-family:inherit;font-weight:700;font-size:1rem;line-height:1.4;color:var(--green)}
 .stats-dish{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:2px 0}
 .stats-dish-name{min-width:0;overflow-wrap:anywhere;font-size:1rem;line-height:1.4}
 .stats-dish-name small{display:block;color:var(--muted);font-size:.875rem}
