@@ -148,3 +148,51 @@ test('Nachos tiene icono propio sin cambiar las categorías guardadas',async()=>
  assert.equal(foodIndex('Pan'),15);
  assert.equal(foodIndex('Especial de casa'),33);
 });
+
+const changeMeal=(mealId,name,expectedVersion=0)=>({mealId,expectedVersion,fields:{},items:{segundo:name?[item('plate',name)]:[]}});
+const saveMenus=(s,...meals)=>applyAction(s,{type:'setMeals',meals},actor('f1'));
+const cast=(s,family,mealId,target='f1')=>applyAction(s,{type:'voteDish',mealId,targetFamilyId:target,course:'segundo',itemId:'plate',voted:true},actor(family));
+const menuAt=(s,id)=>statisticsSnapshot(s,actor('f3')).meals.find(m=>m.id===id);
+const moved=()=>{const s=newGroup();saveMenus(s,changeMeal('31-lunch','Pollo al horno'));cast(s,'f3','31-lunch');return s;};
+test('Cambiar día y turno en cualquier orden actualiza votos, gráfica y compra',async()=>{
+ const {foodSections,DAYS}=await import('../worker/model.js');
+ const {shoppingDays}=await import('../public/shopping.js');
+ for(const reverse of [false,true]){
+   const s=moved(),changes=[changeMeal('31-lunch',null,1),changeMeal('2-dinner',' POLLO  al horno ')];
+   saveMenus(s,...(reverse?changes.reverse():changes));
+   const src=menuAt(s,'31-lunch'),dst=menuAt(s,'2-dinner');
+   assert.deepEqual(foodSections([src]),[]);
+   assert.equal(foodSections([dst])[0].key,'dinner');
+   const dish=dst.families[0].items.segundo[0];
+   assert.equal(dish.votes,2);assert.equal(dish.voted,true);
+   const days=shoppingDays(statisticsSnapshot(s,actor('f1')).meals,DAYS);
+   assert.equal(days[0].hasVotes,false);assert.equal(days[2].hasVotes,true);
+   assert.equal(Object.keys(s.dishVotes).length,1);
+ }
+});
+test('Eliminar y volver a añadir en el siguiente guardado recupera los apoyos en la nueva fecha',()=>{
+ const s=moved();saveMenus(s,changeMeal('31-lunch',null,1));
+ assert.equal(Object.keys(s.dishVotes).length,0);
+ saveMenus(s,changeMeal('1-lunch','Pollo al horno'));
+ assert.equal(menuAt(s,'1-lunch').families[0].items.segundo[0].votes,2);
+});
+test('El destino combina apoyos sin contar dos veces a la misma familia',()=>{
+ const s=moved();
+ applyAction(s,{type:'setMeal',...changeMeal('1-dinner','Pollo al horno')},actor('f2'));
+ cast(s,'f3','1-dinner','f2');cast(s,'f4','1-dinner','f2');
+ saveMenus(s,changeMeal('31-lunch',null,1),changeMeal('1-dinner','Pollo al horno'));
+ assert.equal(menuAt(s,'1-dinner').families[0].items.segundo[0].votes,4);
+ assert.equal(Object.values(s.dishVotes)[0].length,2);
+});
+test('Si queda otra propuesta en origen conserva sus votos y no los clona',()=>{
+ const s=moved();
+ applyAction(s,{type:'setMeal',...changeMeal('31-lunch','Pollo al horno')},actor('f2'));
+ saveMenus(s,changeMeal('31-lunch',null,1),changeMeal('1-dinner','Pollo al horno'));
+ assert.equal(menuAt(s,'31-lunch').families[1].items.segundo[0].votes,2);
+ assert.equal(menuAt(s,'1-dinner').families[0].items.segundo[0].votes,1);
+});
+test('Un conflicto de versión cancela todo el traslado',()=>{
+ const s=moved(),before=structuredClone(s);
+ assert.throws(()=>saveMenus(s,changeMeal('31-lunch',null,1),changeMeal('2-dinner','Pollo al horno',3)),e=>e.status===409&&e.mealId==='2-dinner');
+ assert.deepEqual(s,before);
+});

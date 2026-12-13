@@ -112,7 +112,7 @@ async function handleApi(request,env){try{
     current=await env.DB.prepare('SELECT data, revision FROM hm_rooms WHERE id = ?').bind(roomId).first();
   }
   throw new InputError('Hay varios cambios a la vez. Tus textos siguen aquí: vuelve a guardar.',409);
-}catch(e){if(e instanceof InputError)return json({error:e.message},e.status);console.error('HondoMenu API:',e.message);return json({error:'No se pudo guardar el menú. Inténtalo otra vez.'},500);}}
+}catch(e){if(e instanceof InputError)return json({error:e.message,mealId:e.mealId},e.status);console.error('HondoMenu API:',e.message);return json({error:'No se pudo guardar el menú. Inténtalo otra vez.'},500);}}
 
 // Pages serves the UI; the API keeps authenticating each family with its token.
 export async function api(request,env){

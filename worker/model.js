@@ -77,10 +77,49 @@ export function statisticsSnapshot(state,actor){
     return {...item,food:state.foodLabels?.[foodKey]??foodIndex(item.text),votes:voters.length,voted:!item.excluded&&ids.has(actor.familyId),proposed:proposers.some(f=>f.id===actor.familyId),supporters:voters.map(f=>f.name),matchingFamilies:proposers.length};
   })]))}))}))};
 }
-function removeOrphanVotes(state){
-  const active=new Set();
-  for(const family of state.families)for(const meal of state.meals)for(const course of coursesForMeal(meal))for(const item of state.preferences[family.id][meal.id].items[course])if(!item.excluded)active.add(dishVoteKey(meal.id,course,item.text));
-  for(const key of Object.keys(state.dishVotes))if(!active.has(key))delete state.dishVotes[key];
+function positions(state,owner){
+  const active=new Set(),mine=new Map();
+  for(const family of state.families)for(const meal of state.meals)for(const course of coursesForMeal(meal)){
+    for(const item of state.preferences[family.id][meal.id].items[course]){
+      if(item.excluded)continue;
+      const key=dishVoteKey(meal.id,course,item.text);
+      active.add(key);
+      if(family.id===owner&&!isStarter(meal,course,item))mine.set(key,normalizedDish(item.text));
+    }
+  }
+  return {active,mine};
+}
+function reconcileVotes(state,owner,before){
+  const {active,mine}=positions(state,owner);
+  const added=new Map();
+  for(const [key,name] of mine)if(!before.mine.has(key)){
+    if(!added.has(name))added.set(name,[]);
+    added.get(name).push(key);
+  }
+  // Votes disappear from the public tally immediately. Keep unmatched ballots
+  // privately for the next save by this family (cut, save, then paste).
+  state.pendingMoves??={};
+  const pending=state.pendingMoves[owner]??[];
+  const removed=[];
+  for(const [key,voters] of Object.entries(state.dishVotes)){
+    if(active.has(key))continue;
+    if(before.mine.has(key))removed.push({key,name:before.mine.get(key),voters});
+    delete state.dishVotes[key];
+  }
+  const waiting=[];
+  for(const record of [...removed,...pending]){
+    if(active.has(record.key))continue;
+    const targets=added.get(record.name)??[];
+    if(!targets.length){if(removed.includes(record))waiting.push(record);continue;}
+    const [meal,course]=JSON.parse(record.key);
+    const sameCourse=targets.filter(t=>JSON.parse(t)[1]===course);
+    const candidates=sameCourse.length?sameCourse:targets;
+    if(candidates.length!==1)continue;
+    const destination=candidates[0];
+    if(pending.includes(record)&&JSON.parse(destination)[0]===meal)continue;
+    state.dishVotes[destination]=[...new Set([...(state.dishVotes[destination]??[]),...record.voters])];
+  }
+  state.pendingMoves[owner]=waiting;
 }
 export function applyAction(state,a,actor){
   if(!a||typeof a!=='object')fail('No se pudo leer el menú.');
@@ -113,7 +152,22 @@ export function applyAction(state,a,actor){
     if(voters.size)state.dishVotes[key]=[...voters];else delete state.dishVotes[key];
     return state;
   }
-  if(a.type!=='setMeal')fail('Este menú ahora se rellena directamente. Actualiza la página.',400);
+  if(a.type!=='setMeal'&&a.type!=='setMeals')fail('Actualiza la página para guardar el menú.');
+  const updates=a.type==='setMeal'?[a]:a.meals;
+  if(!Array.isArray(updates)||!updates.length||updates.length>state.meals.length||
+     new Set(updates.map(entry=>entry?.mealId)).size!==updates.length)fail('Revisa los turnos.');
+  const before=positions(state,own.id);
+  const next={...state,preferences:{...state.preferences,[own.id]:{...state.preferences[own.id]}}};
+  for(const update of updates){
+    if(!update||typeof update.mealId!=='string')fail('Turno incorrecto.');
+    try{writeMeal(next,update,own);}
+    catch(error){error.mealId=update.mealId;throw error;}
+  }
+  state.preferences=next.preferences;
+  reconcileVotes(state,own.id,before);
+  return state;
+}
+function writeMeal(state,a,own){
   const meal=state.meals.find(m=>m.id===a.mealId);if(!meal)fail('Ese turno no corresponde a la estancia.',404);
   const saved=state.preferences[own.id][meal.id];
   if(a.expectedVersion!==saved.version)fail('Este menú ha cambiado en otro dispositivo de tu familia. Tus textos siguen en pantalla; revísalos y vuelve a guardar.',409);
@@ -135,7 +189,7 @@ export function applyAction(state,a,actor){
     fields[course]=text(items[course].map(item=>item.text).join('\n'));
   }
   state.preferences[own.id][meal.id]={fields,items,version:saved.version+1,defaultsVersion:1};
-  removeOrphanVotes(state);return state;
+
 }
 
 // Statistics already contain the full vote count for every occurrence.

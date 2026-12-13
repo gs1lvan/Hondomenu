@@ -90,3 +90,21 @@ test('Un conflicto en un menú oculto conserva el borrador y permite guardar los
     assert.equal(h.requests.filter(id=>id==='31-lunch').length,1);
   }finally{h.DB.close();}
 });
+
+test('Guardar todo envía un traslado en una sola revisión y descarta las estadísticas antiguas',async()=>{
+ const h=await setup();try{
+   const first=h.edit('31-lunch');
+   await h.submit(first);
+   const rev=runInContext('revision',h.context);
+   h.edit('1-dinner');
+   runInContext("statistics={meals:[]};statisticsRevision=revision;drafts.get('1-dinner').items.segundo[0].text='Plato 31-lunch segundo'",h.context);
+   const source=h.edit('31-lunch',{clear:true});
+   await h.submit(source);
+   assert.equal(runInContext('revision',h.context),rev+1);
+   assert.equal(runInContext('statistics',h.context),null);
+   assert.equal(h.pending().length,0);
+   const saved=await h.read();
+   assert.equal(saved.meals.find(m=>m.id==='1-dinner').items.segundo[0].text,'Plato 31-lunch segundo');
+   assert.equal(saved.meals.find(m=>m.id==='31-lunch').items.segundo.length,0);
+ }finally{h.DB.close();}
+});

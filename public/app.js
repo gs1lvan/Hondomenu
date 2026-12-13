@@ -38,9 +38,9 @@ function saveAccess(){try{localStorage.setItem(storage,JSON.stringify(access));}
 async function request(path,body,token=access?.token,signal){
   let response;try{response=await fetch(API_BASE+path,{signal,method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});}catch{throw new Error(body?'No se ha podido guardar. Comprueba tu conexión e inténtalo de nuevo.':'No se pudo cargar la información. Comprueba tu conexión e inténtalo de nuevo.');}
   let data;try{data=await response.json();}catch{throw new Error('No se pudo conectar con el menú.');}
-  if(!response.ok){const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;throw e;}return data;
+  if(!response.ok){const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;e.mealId=data.mealId;throw e;}return data;
 }
-function accept(data){if(data.revision>=revision){state=data.state;revision=data.revision;access.admin=!!data.admin;access.familyId=data.familyId;}online=true;}
+function accept(data){if(data.revision>=revision){if(data.revision>statisticsRevision){statistics=null;statisticsRenderedRevision=-1;}state=data.state;revision=data.revision;access.admin=!!data.admin;access.familyId=data.familyId;}online=true;}
 async function refresh(renderChanges=true){if(!access?.token||!state||busy||document.hidden||tutorial.isOpen())return;if(view==='statistics'||view==='shopping'){try{await loadStatistics(renderChanges);}catch{online=false;sync();}return;}try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!navigation?.open&&!tutorial.isOpen()&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
 const button=(label,action,classes='btn',attrs='')=>`<button type="button" class="${classes}" data-do="${action}" ${attrs}>${label}</button>`;
 const errorNode='<p id="form-error" class="form-error" role="alert"></p>';
@@ -135,7 +135,7 @@ function mealForm(meal){
 function fitDishInputs(){document.querySelectorAll('.dish-text').forEach(input=>{input.style.height='auto';input.style.height=`${input.scrollHeight}px`;});}
 async function loadStatistics(renderChanges=true){
   const data=await request(`/api/groups/${access.roomId}/statistics`);
-  if(data.revision<statisticsRevision)return;
+  if(data.revision<Math.max(revision,statisticsRevision))return;
   const changed=JSON.stringify(statistics)!==JSON.stringify(data.statistics)||!!shoppingError;shoppingError='';statistics=data.statistics;statisticsRevision=data.revision;online=true;
   if((view==='statistics'||view==='shopping')&&renderChanges&&!navigation?.open&&(changed||statisticsRenderedRevision!==statisticsRevision||view==='statistics'&&!$('#voting-dishes')||view==='shopping'&&!$('#shopping-days')))render();else sync();
 }
@@ -277,6 +277,18 @@ document.addEventListener('click',async event=>{
   }
   if(d.do==='logout-confirm')return logout();
 });
+function menuBatches(){
+  const changes=[...drafts].filter(([,d])=>d.dirty).map(([mealId,d])=>({mealId,fields:d.fields,items:d.items,expectedVersion:d.baseVersion}));
+  const removed=new Set(),added=new Set();
+  const names=items=>new Set(Object.values(items).flat().filter(i=>!i.excluded&&i.text.trim()).map(i=>normalizedDish(i.text)));
+  for(const change of changes){
+    const old=names(state.meals.find(m=>m.id===change.mealId).items),next=names(change.items);
+    for(const name of old)if(!next.has(name))removed.add(name);
+    for(const name of next)if(!old.has(name))added.add(name);
+  }
+  if(changes.length>1&&[...removed].some(name=>added.has(name)))return [changes];
+  return changes.map(change=>[change]);
+}
 document.addEventListener('submit',async event=>{
   event.preventDefault();const form=event.target,submit=form.querySelector('[type=submit]');if(!submit||busy)return;submit.disabled=true;busy=true;
   try{
@@ -287,11 +299,13 @@ document.addEventListener('submit',async event=>{
     }
     if(form.id==='meal-form'){
       capture(form);app.inert=true;app.setAttribute('aria-busy','true');submit.textContent='Guardando…';
-      for(const [mealId,draft] of [...drafts].filter(([,draft])=>draft.dirty)){
+      for(const batch of menuBatches()){
         try{
-          const result=await request(`/api/groups/${access.roomId}/actions`,{action:{type:'setMeal',mealId,fields:draft.fields,items:draft.items,expectedVersion:draft.baseVersion}});
-          accept(result);drafts.delete(mealId);
-        }catch(e){e.mealId=mealId;throw e;}
+          const action=batch.length===1?{type:'setMeal',...batch[0]}:{type:'setMeals',meals:batch};
+          const result=await request(`/api/groups/${access.roomId}/actions`,{action});
+          accept(result);
+          for(const change of batch)drafts.delete(change.mealId);
+        }catch(e){e.mealId??=batch[0].mealId;throw e;}
       }
       render();toast('Todos vuestros menús están guardados');return;
     }
