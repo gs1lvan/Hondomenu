@@ -265,6 +265,9 @@ html.is-loading body{overflow:hidden}
 .boot-retry{color:#fff4df;padding:12px;animation:show-retry 0s 10s backwards}
 @keyframes show-retry{from{visibility:hidden}to{visibility:visible}}
 .food-row i.nachos-icon{background-image:url('./nachos.webp');background-size:100% 100%}
+.food-row i:is(.huevos-rellenos-icon,.pate-icon){background-image:url('./huevos-rellenos-pate.webp');background-size:200% 100%}
+.food-row i.huevos-rellenos-icon{background-position:left center!important}
+.food-row i.pate-icon{background-position:right center!important}
 .food-row i:is(.escalivada-icon,.macedonia-icon){background-image:url('./escalivada-macedonia.webp');background-size:200% 100%}
 .food-row i.escalivada-icon{background-position:left center!important}
 .food-row i.macedonia-icon{background-position:right center!important}

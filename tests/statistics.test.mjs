@@ -259,6 +259,22 @@ test('Vino, champán y sidra tienen barras propias y la gráfica respeta los nom
  for(const name of ['Consomé','Sopita','Vino tinto','Champán','Sidra natural','Cava'])assert.ok(html.includes('<span>'+name+'</span>'),name);
  assert.ok(html.includes('champan-icon')&&html.includes('sidra-icon'));
 });
+test('Huevos rellenos y paté usan sus iconos sin cambiar los nombres ni otros platos',async()=>{
+ const model=await import('../worker/model.js');
+ const s=newGroup();
+ const dishes=['Huevos rellenos de atún','Huevo relleno de paté','Paté de campaña','Pate de aceitunas','Patés variados','Huevos fritos','Tortilla de patatas','Jamón'];
+ edit(s,'f1',dishes.map((name,i)=>item('dish-'+i,name)));
+ const meals=[shared(s)];
+ const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
+ const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dailyFoods('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida'},meals,esc:v=>v});
+ for(const [i,name] of dishes.entries()){
+   const row=html.split('<article class="food-row">').find(row=>row.includes('<span>'+name+'</span>'));
+   assert.ok(row,name);
+   if(i<2)assert.match(row,/<i class="huevos-rellenos-icon"/);
+   else if(i<5)assert.match(row,/<i class="pate-icon"/);
+   else assert.doesNotMatch(row,/<i class="(?:huevos-rellenos|pate)-icon"/);
+ }
+});
 test('Zumos y refrescos se ven en barras de bebidas separadas',async()=>{
  const {foodSections,foods}=await import('../worker/model.js');
  const s=newGroup();

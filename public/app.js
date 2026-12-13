@@ -177,7 +177,10 @@ function dailyFoods(meals,expanded=false){
       <h3>${key==='aperitivos'?'Aperitivos':typeNames[key]}</h3>
       ${rows.map(({id,item,familyId,mealId,type,course,drink,dessert},index)=>{
       const rowKey=esc([mealId,course,familyId,item.id].join(':'));
-      const iconClass=['Zumos','Champán','Sidra','Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?normalizedDish(foods[id][0]).replaceAll(' ','-')+'-icon':'';
+      const dishName=normalizedDish(item.text);
+      const iconClass=/\bhuevos? rellenos?\b/.test(dishName)?'huevos-rellenos-icon'
+        : /\bpates?\b/.test(dishName)?'pate-icon'
+        : ['Zumos','Champán','Sidra','Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?normalizedDish(foods[id][0]).replaceAll(' ','-')+'-icon':'';
       const iconStyle=iconClass==='macedonia-icon'
         ? "background:url('./escalivada-macedonia.webp') right center / 200% 100% no-repeat"
         : `background-position:${id%6*20}% ${Math.floor(id/6)*20}%`;
