@@ -267,3 +267,23 @@ test('Zumos y refrescos se ven en barras de bebidas separadas',async()=>{
  assert.deepEqual(groups.map(g=>foods[g.id][0]),['Refrescos','Zumos']);
  assert.ok(groups.every(g=>g.drink));
 });
+
+test('Postres separa los dulces y frutas del resto de cada turno antes de Bebidas',async()=>{
+ const model=await import('../worker/model.js');
+ const s=newGroup();
+ for(const type of ['lunch','dinner']){
+   const items={primero:[item('a','Queso manchego')],postre:[item('b','Queso con miel'),item('c','Macedonia'),item('d','Tarta de chocolate'),item('e','Flan')],maridajes:[item('f','Sidra')]};
+   applyAction(s,{type:'setMeal',mealId:'31-'+type,expectedVersion:0,fields:{},items},actor('f1'));
+ }
+ const meals=statisticsSnapshot(s,actor('f1')).meals.filter(m=>m.day==='31');
+ const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
+ const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dailyFoods('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,day:'31',typeNames:{lunch:'Comida',dinner:'Cena'},meals,esc:v=>v});
+ const sections=html.split('<section class="food-section">').slice(1);
+ assert.equal(sections.length,2);
+ for(const section of sections){
+   const parts=section.split(/>Postres<\/h4>|>Bebidas<\/h4>/);
+   assert.equal(parts.length,3);assert.match(parts[0],/Queso manchego/);
+   for(const name of ['Queso con miel','Macedonia','Tarta de chocolate','Flan'])assert.ok(parts[1].includes(name));
+   assert.match(parts[2],/Sidra/);
+ }
+});

@@ -279,7 +279,7 @@ html.is-loading body{overflow:hidden}
 .food-group summary i.granada-icon{background-position:100% 0!important}
 .food-group summary i.perritos-calientes-icon{background-position:0 100%!important}
 .food-group summary i.gofres-icon{background-position:50% 100%!important}
-.food-section .food-drinks{margin:10px 0 3px;padding-top:10px;border-top:1px solid #cedbcf;font:inherit;font-weight:650;font-size:.93rem;color:var(--green)}
+.food-section .food-subheading{margin:10px 0 3px;padding-top:10px;border-top:1px solid #cedbcf;font:inherit;font-weight:650;font-size:.93rem;color:var(--green)}
 .food-group summary i:is(.champan-icon,.sidra-icon){background-image:url('./brindis.webp');background-size:200% 100%}
 .food-group summary i.champan-icon{background-position:left center!important}
 .food-group summary i.sidra-icon{background-position:right center!important}

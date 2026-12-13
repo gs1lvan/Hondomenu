@@ -188,12 +188,13 @@ function dailyFoods(meals,expanded=false){
     <p class="daily-popular-hint">Platos por ingrediente principal · ${DAYS.find(d=>d.id===day).label}</p>
     ${sections.map(({key,groups})=>`<section class="food-section">
       <h3>${key==='aperitivos'?'Aperitivos':typeNames[key]}</h3>
-      ${groups.map(({id,entries,drink},index)=>{
-      const rowKey=key+'-'+id+(drink?'-drink':'');
+      ${groups.map(({id,entries,drink,dessert},index)=>{
+      const rowKey=key+'-'+id+(drink?'-drink':dessert?'-dessert':'');
       const iconClass=['Zumos','Champán','Sidra','Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?normalizedDish(foods[id][0]).replaceAll(' ','-')+'-icon':'';
       const [,color]=foods[id];
       const label=[...new Set(entries.map(({item})=>item.text))].map(esc).join(' · ');
-      return `${drink&&!groups[index-1]?.drink?'<h4 class="food-drinks">Bebidas</h4>':''}<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}>
+      const title=dessert&&!groups[index-1]?.dessert?'Postres':drink&&!groups[index-1]?.drink?'Bebidas':'';
+      return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}>
         <summary><i class="${iconClass}" aria-hidden="true" style="background-position:${id%6*20}% ${Math.floor(id/6)*20}%"></i>
         <span>${label}</span><span class="food-track" aria-hidden="true"><b style="width:${100*entries.length/max}%;background:${color}"></b></span><strong>${entries.length}</strong></summary>
         <ul>${entries.map(({item,type,course})=>`<li>${esc(item.text)} ${key==='breakfast'?'':`<small>· ${key==='aperitivos'?typeNames[type]:COURSES[course]}</small>`}

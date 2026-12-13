@@ -280,12 +280,13 @@ function foodGroups(meals,section){
      if(!item.votes)continue;
      const id=item.food??foodIndex(item.text);
      const drink=(section==='lunch'||section==='dinner')&&(course==='maridajes'||drinkCategories.has(foods[id][0]));
-     const key=drink?'drink-'+id:id;
-     if(!groups.has(key))groups.set(key,{id,drink,entries:[]});
+     const dessert=course==='postre'&&!drink;
+     const key=drink?'drink-'+id:dessert?'dessert-'+id:id;
+     if(!groups.has(key))groups.set(key,{id,drink,dessert,entries:[]});
      groups.get(key).entries.push({item,type:meal.type,course});
    }
  }
- return [...groups.values()].sort((a,b)=>Number(a.drink)-Number(b.drink)||b.entries.length-a.entries.length||foods[a.id][0].localeCompare(foods[b.id][0],'es'));
+ return [...groups.values()].sort((a,b)=>Number(a.drink)-Number(b.drink)||Number(a.dessert)-Number(b.dessert)||b.entries.length-a.entries.length||foods[a.id][0].localeCompare(foods[b.id][0],'es'));
 }
 
 export function foodSections(meals){
