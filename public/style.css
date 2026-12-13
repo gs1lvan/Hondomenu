@@ -252,14 +252,9 @@ html.is-loading body{overflow:hidden}
  .shopping-day{padding:20px 16px;border-radius:13px}
  .shopping-day>h2{font-size:1.5rem}
 }
-.food-group summary{display:grid;grid-template-columns:clamp(38px,12vw,52px) minmax(0,7em) minmax(42px,1fr) 2ch;align-items:center;gap:8px;cursor:pointer;min-height:50px;list-style:none;color:var(--green);font:inherit;font-weight:600;line-height:1.16}
-.food-group summary::-webkit-details-marker{display:none}
-.food-group summary i{display:block;width:100%;aspect-ratio:1;background:url('./alimentos.webp') no-repeat;background-size:600% 600%}
-.food-group summary strong{text-align:right;font-variant-numeric:tabular-nums}
+.food-row i{display:block;width:100%;aspect-ratio:1;background:url('./alimentos.webp') no-repeat;background-size:600% 600%}
 .food-track,.food-track b{height:12px;border-radius:20px;display:block;background:#dfe9d9}
 .food-group[open]{background:#ffffffa8;border-radius:12px}
-.food-group ul{margin:0;padding:4px 12px 10px;list-style:none}
-.food-group li{padding:9px 0;overflow-wrap:anywhere;border-top:1px solid var(--line)}
 .food-group label,.food-note,.food-group small{font-size:.84rem;color:var(--muted)}
 .food-group label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .food-group select{max-width:100%;min-height:44px;background:white;border:1px solid var(--line);border-radius:8px;color:var(--green);font-size:1rem}
@@ -269,19 +264,27 @@ html.is-loading body{overflow:hidden}
 .food-section+.food-section{margin-top:14px;padding-top:14px;border-top:1px solid #cedbcf}
 .boot-retry{color:#fff4df;padding:12px;animation:show-retry 0s 10s backwards}
 @keyframes show-retry{from{visibility:hidden}to{visibility:visible}}
-.food-group summary i.nachos-icon{background-image:url('./nachos.webp');background-size:100% 100%}
-.food-group summary i:is(.escalivada-icon,.macedonia-icon){background-image:url('./escalivada-macedonia.webp');background-size:200% 100%}
-.food-group summary i.escalivada-icon{background-position:left center!important}
-.food-group summary i.macedonia-icon{background-position:right center!important}
-.food-group summary i:is(.mango-icon,.snacks-icon,.granada-icon,.perritos-calientes-icon,.gofres-icon){background-image:url('./meriendas.webp');background-size:300% 200%;mix-blend-mode:multiply}
-.food-group summary i.mango-icon{background-position:0 0!important}
-.food-group summary i.snacks-icon{background-position:50% 0!important}
-.food-group summary i.granada-icon{background-position:100% 0!important}
-.food-group summary i.perritos-calientes-icon{background-position:0 100%!important}
-.food-group summary i.gofres-icon{background-position:50% 100%!important}
+.food-row i.nachos-icon{background-image:url('./nachos.webp');background-size:100% 100%}
+.food-row i:is(.escalivada-icon,.macedonia-icon){background-image:url('./escalivada-macedonia.webp');background-size:200% 100%}
+.food-row i.escalivada-icon{background-position:left center!important}
+.food-row i.macedonia-icon{background-position:right center!important}
+.food-row i:is(.mango-icon,.snacks-icon,.granada-icon,.perritos-calientes-icon,.gofres-icon){background-image:url('./meriendas.webp');background-size:300% 200%;mix-blend-mode:multiply}
+.food-row i.mango-icon{background-position:0 0!important}
+.food-row i.snacks-icon{background-position:50% 0!important}
+.food-row i.granada-icon{background-position:100% 0!important}
+.food-row i.perritos-calientes-icon{background-position:0 100%!important}
+.food-row i.gofres-icon{background-position:50% 100%!important}
 .food-section .food-subheading{margin:10px 0 3px;padding-top:10px;border-top:1px solid #cedbcf;font:inherit;font-weight:650;font-size:.93rem;color:var(--green)}
-.food-group summary i:is(.champan-icon,.sidra-icon){background-image:url('./brindis.webp');background-size:200% 100%}
-.food-group summary i.champan-icon{background-position:left center!important}
-.food-group summary i.sidra-icon{background-position:right center!important}
-.food-group summary>span:first-of-type{overflow-wrap:anywhere;line-height:1.3;padding:6px 0}
-.food-group summary i.zumos-icon{background-image:url('./zumos.webp');background-size:100% 100%}
+.food-row i:is(.champan-icon,.sidra-icon){background-image:url('./brindis.webp');background-size:200% 100%}
+.food-row i.champan-icon{background-position:left center!important}
+.food-row i.sidra-icon{background-position:right center!important}
+.food-row i.zumos-icon{background-image:url('./zumos.webp');background-size:100% 100%}
+
+.food-row{display:grid;grid-template-columns:clamp(38px,12vw,52px) minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:8px 0;color:var(--green);font-weight:600;overflow-wrap:anywhere}
+.food-row small,.food-group summary{font-size:.82rem;font-weight:400;color:var(--muted)}
+.food-row .food-track,.food-row .food-track b{height:7px}
+.food-row .food-track{margin-top:7px}
+.food-row .food-group{grid-column:2/-1;font-weight:400}
+.food-row summary{cursor:pointer;padding:7px 0}
+.food-row .food-group[open]{padding:6px}
+.food-row select{width:100%}

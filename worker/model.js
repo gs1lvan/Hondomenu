@@ -284,14 +284,14 @@ function foodGroups(meals,section){
  const groups=new Map();
  for(const meal of meals)for(const course of coursesForMeal(meal)){
    if((course==='aperitivos'?'aperitivos':meal.type)!==section)continue;
-   for(const {item} of votingDishes(meal,course)){
+   for(const {item,familyId} of votingDishes(meal,course)){
      if(!item.votes)continue;
      const id=item.food??foodIndex(item.text);
      const drink=(section==='lunch'||section==='dinner')&&(course==='maridajes'||drinkCategories.has(foods[id][0]));
      const dessert=course==='postre'&&!drink;
      const key=drink?'drink-'+id:dessert?'dessert-'+id:id;
      if(!groups.has(key))groups.set(key,{id,drink,dessert,entries:[]});
-     groups.get(key).entries.push({item,type:meal.type,course});
+     groups.get(key).entries.push({item,familyId,mealId:meal.id,type:meal.type,course});
    }
  }
  return [...groups.values()].sort((a,b)=>Number(a.drink)-Number(b.drink)||Number(a.dessert)-Number(b.dessert)||b.entries.length-a.entries.length||foods[a.id][0].localeCompare(foods[b.id][0],'es'));
