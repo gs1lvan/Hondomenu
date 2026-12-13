@@ -244,7 +244,9 @@ export const foods=[
  ['Vino','#994366','vinos?|tinto|rioja|cava|champan|sidra|sangria|verdejo|ribera|albarino'],
  ['Cerveza','#d19a26','cervezas?|birras?|canas?'],
  ['Sin clasificar','#83908f',''],
- ['Nachos','#e9a323','nachos?|totopos?']
+ ['Nachos','#e9a323','nachos?|totopos?'],
+ ['Escalivada','#d66332','escalivadas?|escalibadas?|verduras? asadas?|hortalizas? asadas?'],
+ ['Macedonia','#dc617c','macedonias?|ensalada de frutas?|frutas? (?:en |a )?(?:trocitos|trozos|dados|cubitos)|frutas? cortadas?']
 ];
 const unknownFood=foods.findIndex(([, ,words])=>!words);
 const foodRules=foods.map(([, ,words])=>words&&new RegExp('\\b(?:'+words+')\\b'));
@@ -254,8 +256,11 @@ export function foodIndex(name){
  if(/^tortilla (de )?(patatas?|espanola)\b/.test(value))return 17;
  // A cut describes the preparation. Let its explicit ingredient decide.
  const ingredient=value.replace(/\b(?:filetes?|filetitos?|pechugas?|alitas?|costillas?|costillares?|lomos?|solomillos?|chuletas?|escalopes?|carne(?: picada)?) (?:de |del )/g,' ');
- let best=Infinity,index=unknownFood;
- foodRules.forEach((rule,i)=>{if(!rule)return;const pos=ingredient.search(rule);if(pos>=0&&pos<best){best=pos;index=i;}});
+ let best=Infinity,length=0,index=unknownFood;
+ foodRules.forEach((rule,i)=>{if(!rule)return;const match=rule.exec(ingredient);
+   if(match&&(match.index<best||(match.index===best&&match[0].length>length))){
+     best=match.index;length=match[0].length;index=i;
+   }});
  return index;
 }
 function foodGroups(meals,section){

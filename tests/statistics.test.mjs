@@ -95,9 +95,9 @@ test('Una fila por plato activo y apartado, con el total compartido y un destino
  vote(state,'f3',familyId,dish.id,false);assert.deepEqual(rows().map(r=>r.item.text),['Pan','Aguacate','Queso']);
 });
 
-test('Los 35 personajes clasifican por un único ingrediente principal',async()=>{
+test('Los 37 personajes clasifican por un único ingrediente principal',async()=>{
  const {foodIndex,foods}=await import('../worker/model.js');
- assert.equal(foods.length,35);
+ assert.equal(foods.length,37);
  for(const [name,label] of Object.entries({'Costilla de cerdo':'Cerdo','Hamburguesa de ternera con queso':'Hamburguesa','Paella mixta':'Arroz','Arroz con pollo':'Arroz','Canelones o Lasagna':'Pasta','Lasaña':'Pasta','Chiquillos':'Sin clasificar','Cogollos "Gonzalo"':'Verduras','Pollo con verduras':'Pollo','Pizzas':'Pizza','Torreznos':'Cerdo','Hummus + Zanahorias':'Legumbres'})){
    assert.equal(foods[foodIndex(name)][0],label,name);
  }
@@ -209,4 +209,8 @@ test('La comida del 31 se recalcula sin ejemplos, platos tachados ni votos suelt
  edit(s,'f3',[]);assert.deepEqual(rows(),[]);
  edit(s,'f3',[item('c','Hummus')]);
  assert.throws(()=>applyAction(s,{type:'voteDish',name:'Cogollos',mealId:'31-lunch',course:'aperitivos',targetFamilyId:'f3',itemId:'c',voted:true},actor('f1')),e=>e.status===409);
+});
+test('Escalivada y macedonia conservan su propio icono frente a categorías generales',async()=>{
+ const {foodIndex,foods}=await import('../worker/model.js');
+ for(const [name,label] of Object.entries({'Escalivada':'Escalivada','Verduras asadas':'Escalivada','Macedonia de frutas':'Macedonia','Frutas en trocitos':'Macedonia','Ensalada de frutas':'Macedonia','Frutas':'Frutas','Verduras':'Verduras','Pollo con verduras asadas':'Pollo'}))assert.equal(foods[foodIndex(name)][0],label,name);
 });
