@@ -75,7 +75,7 @@ export function statisticsSnapshot(state,actor){
     const ids=new Set([...(state.dishVotes[key]??[]),...proposers.map(f=>f.id)]);
     const voters=item.excluded?[]:state.families.filter(f=>ids.has(f.id));
     const foodKey='dish:'+normalizedDish(item.text);
-    return {...item,food:state.foodLabels?.[foodKey]??foodIndex(item.text),votes:voters.length,voted:!item.excluded&&ids.has(actor.familyId),proposed:proposers.some(f=>f.id===actor.familyId),supporters:voters.map(f=>f.name),matchingFamilies:proposers.length};
+    return {...item,food:resolvedFood(item.text,state.foodLabels?.[foodKey]),votes:voters.length,voted:!item.excluded&&ids.has(actor.familyId),proposed:proposers.some(f=>f.id===actor.familyId),supporters:voters.map(f=>f.name),matchingFamilies:proposers.length};
   })]))}))}))};
 }
 function positions(state,owner){
@@ -137,7 +137,7 @@ export function applyAction(state,a,actor){
     if(!state.meals.some(m=>coursesForMeal(m).some(c=>state.preferences[own.id][m.id].items[c].some(i=>!i.excluded&&normalizedDish(i.text)===name&&!isStarter(m,c,i)))))fail('Solo puedes clasificar platos de tu menú.',403);
     state.foodLabels??={};
     const key='dish:'+name;
-    if((state.foodLabels[key]??foodIndex(name))!==a.previous)fail('La categoría ha cambiado. Vuelve a elegirla.',409);
+    if((resolvedFood(name,state.foodLabels[key]))!==a.previous)fail('La categoría ha cambiado. Vuelve a elegirla.',409);
     state.foodLabels[key]=a.index;
     return state;
   }
@@ -246,7 +246,7 @@ export const foods=[
  ['Sin clasificar','#83908f',''],
  ['Nachos','#e9a323','nachos?|totopos?'],
  ['Escalivada','#d66332','escalivadas?|escalibadas?|verduras? asadas?|hortalizas? asadas?'],
- ['Macedonia','#dc617c','macedonias?|ensalada de frutas?|frutas? (?:en |a )?(?:trocitos|trozos|dados|cubitos)|frutas? cortadas?'],
+ ['Macedonia','#dc617c','macedonias?|medonias?|ensalada de frutas?|frutas? (?:en |a )?(?:trocitos|trozos|dados|cubitos)|frutas? cortadas?'],
  ['Mango','#eca721','mangos?'],
  ['Snacks','#e95840','snacks?|snaks?|chips|patatas de bolsa|gusanitos|palomitas'],
  ['Granada','#bf2544','granadas?'],
@@ -270,6 +270,14 @@ export function foodIndex(name){
      best=match.index;length=match[0].length;index=i;
    }});
  return index;
+}
+function resolvedFood(name,saved){
+ if(saved==null)return foodIndex(name);
+ if(foods[saved]?.[0]==='Café'){
+   const detected=foodIndex(name);
+   if(foods[detected][0]==='Macedonia')return detected;
+ }
+ return saved;
 }
 const drinkCategories=new Set(['Agua','Refrescos','Café','Cerveza','Vino','Champán','Sidra','Zumos']);
 function foodGroups(meals,section){

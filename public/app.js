@@ -191,11 +191,14 @@ function dailyFoods(meals,expanded=false){
       ${groups.map(({id,entries,drink,dessert},index)=>{
       const rowKey=key+'-'+id+(drink?'-drink':dessert?'-dessert':'');
       const iconClass=['Zumos','Champán','Sidra','Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?normalizedDish(foods[id][0]).replaceAll(' ','-')+'-icon':'';
+      const iconStyle=iconClass==='macedonia-icon'
+        ? "background:url('./escalivada-macedonia.webp') right center / 200% 100% no-repeat"
+        : `background-position:${id%6*20}% ${Math.floor(id/6)*20}%`;
       const [,color]=foods[id];
       const label=[...new Set(entries.map(({item})=>item.text))].map(esc).join(' · ');
       const title=dessert&&!groups[index-1]?.dessert?'Postres':drink&&!groups[index-1]?.drink?'Bebidas':'';
       return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}>
-        <summary><i class="${iconClass}" aria-hidden="true" style="background-position:${id%6*20}% ${Math.floor(id/6)*20}%"></i>
+        <summary><i class="${iconClass}" aria-hidden="true" style="${iconStyle}"></i>
         <span>${label}</span><span class="food-track" aria-hidden="true"><b style="width:${100*entries.length/max}%;background:${color}"></b></span><strong>${entries.length}</strong></summary>
         <ul>${entries.map(({item,type,course})=>`<li>${esc(item.text)} ${key==='breakfast'?'':`<small>· ${key==='aperitivos'?typeNames[type]:COURSES[course]}</small>`}
           ${item.proposed?`<label>Ingrediente principal<select data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label>`:''}</li>`).join('')}</ul>

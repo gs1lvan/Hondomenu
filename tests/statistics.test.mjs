@@ -271,6 +271,8 @@ test('Zumos y refrescos se ven en barras de bebidas separadas',async()=>{
 test('Postres separa los dulces y frutas del resto de cada turno antes de Bebidas',async()=>{
  const model=await import('../worker/model.js');
  const s=newGroup();
+ s.foodLabels={'dish:macedonia':model.foodIndex('Café')};
+ assert.equal(model.foodIndex('Medonia'),model.foodIndex('Macedonia'));
  for(const type of ['lunch','dinner']){
    const items={primero:[item('a','Queso manchego')],postre:[item('b','Queso con miel'),item('c','Macedonia'),item('d','Tarta de chocolate'),item('e','Flan')],maridajes:[item('f','Sidra')]};
    applyAction(s,{type:'setMeal',mealId:'31-'+type,expectedVersion:0,fields:{},items},actor('f1'));
@@ -284,6 +286,7 @@ test('Postres separa los dulces y frutas del resto de cada turno antes de Bebida
    const parts=section.split(/>Postres<\/h4>|>Bebidas<\/h4>/);
    assert.equal(parts.length,3);assert.match(parts[0],/Queso manchego/);
    for(const name of ['Queso con miel','Macedonia','Tarta de chocolate','Flan'])assert.ok(parts[1].includes(name));
+   assert.match(parts[1],/macedonia-icon[^>]*escalivada-macedonia.webp[^>]*right center[^>]*><\/i>\s*<span>Macedonia/);
    assert.match(parts[2],/Sidra/);
  }
 });
