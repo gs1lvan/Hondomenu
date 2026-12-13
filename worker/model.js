@@ -137,5 +137,5 @@ export function votingDishes(meal,course){
       dishes.set(key,{item,familyId:family.id});
     }
   }
-  return [...dishes.values()].sort((a,b)=>a.item.text.localeCompare(b.item.text,'es',{sensitivity:'base'}));
+  return [...dishes.values()].sort((a,b)=>b.item.votes-a.item.votes||a.item.text.localeCompare(b.item.text,'es',{sensitivity:'base'}));
 }

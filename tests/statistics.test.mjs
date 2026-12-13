@@ -86,9 +86,9 @@ test('Una fila por plato activo y apartado, con el total compartido y un destino
  edit(state,'f2',[item('c','Queso'),item('d','  PÁN  '),item('e','Aguacate')]);
  edit(state,'f3',[]);edit(state,'f4',[]);
  const rows=()=>votingDishes(shared(state,'f3'),'aperitivos');
- assert.deepEqual(rows().map(r=>r.item.text),['Aguacate','Pan','Queso']);
- assert.equal(rows()[1].item.votes,2);
+ assert.deepEqual(rows().map(r=>r.item.text),['Pan','Aguacate','Queso']);
+ assert.equal(rows()[0].item.votes,2);
  const {familyId,item:dish}=rows()[2];
- vote(state,'f3',familyId,dish.id);assert.equal(rows()[2].item.votes,2);
- vote(state,'f3',familyId,dish.id,false);assert.equal(rows()[2].item.votes,1);
+ vote(state,'f3',familyId,dish.id);assert.deepEqual(rows().map(r=>r.item.text),['Pan','Queso','Aguacate']);
+ vote(state,'f3',familyId,dish.id,false);assert.deepEqual(rows().map(r=>r.item.text),['Pan','Aguacate','Queso']);
 });
