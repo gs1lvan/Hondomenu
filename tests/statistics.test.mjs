@@ -95,9 +95,9 @@ test('Una fila por plato activo y apartado, con el total compartido y un destino
  vote(state,'f3',familyId,dish.id,false);assert.deepEqual(rows().map(r=>r.item.text),['Pan','Aguacate','Queso']);
 });
 
-test('Los 44 personajes clasifican por un único ingrediente principal',async()=>{
+test('Los 45 personajes clasifican por un único ingrediente principal',async()=>{
  const {foodIndex,foods}=await import('../worker/model.js');
- assert.equal(foods.length,44);
+ assert.equal(foods.length,45);
  for(const [name,label] of Object.entries({'Costilla de cerdo':'Cerdo','Hamburguesa de ternera con queso':'Hamburguesa','Paella mixta':'Arroz','Arroz con pollo':'Arroz','Canelones o Lasagna':'Pasta','Lasaña':'Pasta','Chiquillos':'Sin clasificar','Cogollos "Gonzalo"':'Verduras','Pollo con verduras':'Pollo','Pizzas':'Pizza','Torreznos':'Cerdo','Hummus + Zanahorias':'Legumbres'})){
    assert.equal(foods[foodIndex(name)][0],label,name);
  }
@@ -216,7 +216,7 @@ test('Escalivada y macedonia conservan su propio icono frente a categorías gene
 });
 test('Los cinco nuevos iconos distinguen frutas, bebidas, snacks y meriendas',async()=>{
  const {foodIndex,foods}=await import('../worker/model.js');
- for(const [name,label] of Object.entries({'Mango de frutas':'Mango','Zumo de mango':'Refrescos','Granadas de fruta':'Granada','Snacks':'Snacks','Patatas de bolsa':'Snacks','Perritos calientes':'Perritos calientes','Hot dog':'Perritos calientes','Gofres con chocolate':'Gofres','Waffle':'Gofres'}))assert.equal(foods[foodIndex(name)][0],label,name);
+ for(const [name,label] of Object.entries({'Mango de frutas':'Mango','Zumo de mango':'Zumos','Granadas de fruta':'Granada','Snacks':'Snacks','Patatas de bolsa':'Snacks','Perritos calientes':'Perritos calientes','Hot dog':'Perritos calientes','Gofres con chocolate':'Gofres','Waffle':'Gofres'}))assert.equal(foods[foodIndex(name)][0],label,name);
 });
 
 test('Comida y cena dejan las bebidas al final aunque tengan más platos',async()=>{
@@ -258,4 +258,12 @@ test('Vino, champán y sidra tienen barras propias y la gráfica respeta los nom
  const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dailyFoods('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,day:'31',typeNames:{lunch:'Comida'},meals,esc:v=>v});
  for(const name of ['Consomé','Sopita','Vino tinto','Champán','Sidra natural','Cava'])assert.ok(html.split('</summary>').some(part=>part.split('<summary>').at(-1).includes('<span>'+name)||part.includes(' · '+name+'</span>')),name);
  assert.ok(html.includes('champan-icon')&&html.includes('sidra-icon'));
+});
+test('Zumos y refrescos se ven en barras de bebidas separadas',async()=>{
+ const {foodSections,foods}=await import('../worker/model.js');
+ const s=newGroup();
+ edit(s,'f1',[],{items:{primero:[item('x','Zumo de piña'),item('y','Coca-Cola')]}});
+ const [{groups}]=foodSections([shared(s)]);
+ assert.deepEqual(groups.map(g=>foods[g.id][0]),['Refrescos','Zumos']);
+ assert.ok(groups.every(g=>g.drink));
 });

@@ -190,7 +190,7 @@ function dailyFoods(meals,expanded=false){
       <h3>${key==='aperitivos'?'Aperitivos':typeNames[key]}</h3>
       ${groups.map(({id,entries,drink},index)=>{
       const rowKey=key+'-'+id+(drink?'-drink':'');
-      const iconClass=['Champán','Sidra','Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?normalizedDish(foods[id][0]).replaceAll(' ','-')+'-icon':'';
+      const iconClass=['Zumos','Champán','Sidra','Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?normalizedDish(foods[id][0]).replaceAll(' ','-')+'-icon':'';
       const [,color]=foods[id];
       const label=[...new Set(entries.map(({item})=>item.text))].map(esc).join(' · ');
       return `${drink&&!groups[index-1]?.drink?'<h4 class="food-drinks">Bebidas</h4>':''}<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}>

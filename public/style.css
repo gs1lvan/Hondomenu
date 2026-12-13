@@ -284,3 +284,4 @@ html.is-loading body{overflow:hidden}
 .food-group summary i.champan-icon{background-position:left center!important}
 .food-group summary i.sidra-icon{background-position:right center!important}
 .food-group summary>span:first-of-type{overflow-wrap:anywhere;line-height:1.3;padding:6px 0}
+.food-group summary i.zumos-icon{background-image:url('./zumos.webp');background-size:100% 100%}
