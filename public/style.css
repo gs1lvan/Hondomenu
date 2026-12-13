@@ -57,10 +57,9 @@ main{padding-top:0}
 .statistics-families{display:grid;gap:18px}
 .family-menu+.family-menu{border-top:1px solid var(--line);padding-top:16px}
 .family-menu-title{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:1.05rem;font-weight:650;line-height:1.4;color:var(--green);overflow-wrap:anywhere}
-.stats-course+.stats-course{margin-top:12px}
+.stats-course+.stats-course{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .stats-course h4{margin:0 0 3px;font-size:.875rem;font-weight:650;line-height:1.4;color:var(--muted)}
-.stats-dish{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:2px 0;border-bottom:1px solid #edf0ea}
-.stats-dish:last-child{border-bottom:0}
+.stats-dish{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:44px;padding:2px 0}
 .stats-dish-name{min-width:0;overflow-wrap:anywhere;font-size:1rem;line-height:1.4}
 .stats-dish-name small{display:block;color:var(--muted);font-size:.875rem}
 .coincidence{background:#e5efdf;border-radius:5px;padding:2px 4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
