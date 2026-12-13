@@ -23,7 +23,7 @@ test('Los productos se agrupan por día a partir de los ganadores de todas las f
 });
 test('Los empates no duplican la compra: se añade la opción elegida y las elecciones antiguas se ignoran',()=>{
   const state=newGroup();propose(state,'f1','31-lunch','segundo',['Tortilla de patatas','Pollo al horno']);
-  vote(state,'f1','31-lunch','f1','segundo');vote(state,'f2','31-lunch','f1','segundo','item-1');
+  vote(state,'f3','31-lunch','f1','segundo');vote(state,'f2','31-lunch','f1','segundo','item-1');
   const meals=statisticsSnapshot(state,actor('f1')).meals;
   let day=shoppingDays(meals,DAYS)[0];assert.equal(day.ties.length,1);assert.equal(day.products.length,0);
   day=shoppingDays(meals,DAYS,{'31-lunch:segundo':shoppingChoice('Tortilla de patatas')})[0];
@@ -42,9 +42,10 @@ test('Las recetas desconocidas quedan por concretar; se respetan exclusiones exp
   assert.deepEqual(ingredientsForDish('Pan sin gluten').products,['Pan sin gluten']);
   assert.equal(ingredientsForDish('Sopa de fideos con ingrediente secreto').needsReview,true);
 });
-test('El plato que pierde los apoyos deja de generar productos en la siguiente actualización',()=>{
+test('La propuesta mantiene la compra al retirar el voto externo hasta que se borra',()=>{
   const state=newGroup();propose(state,'f2','31-lunch','segundo',['Tortilla de patatas']);vote(state,'f1','31-lunch','f2','segundo');
   assert.ok(shoppingDays(statisticsSnapshot(state,actor('f1')).meals,DAYS)[0].products.length>0);
   applyAction(state,{type:'voteDish',mealId:'31-lunch',targetFamilyId:'f2',course:'segundo',itemId:'item-0',voted:false},actor('f1'));
+  assert.ok(shoppingDays(statisticsSnapshot(state,actor('f1')).meals,DAYS)[0].products.length>0);propose(state,'f2','31-lunch','segundo',[]);
   assert.equal(shoppingDays(statisticsSnapshot(state,actor('f1')).meals,DAYS)[0].products.length,0);
 });

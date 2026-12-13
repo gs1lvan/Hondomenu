@@ -61,12 +61,19 @@ export function coursesForMeal(meal){return meal.type==='breakfast'?['breakfast'
 export function itemsFromText(value,course){return String(value??'').split(/\r?\n/).map((value,index)=>({id:`legacy-${course}-${index}`,text:value.replace(/^\s*[-•]\s+/,'').trim(),excluded:false})).filter(item=>item.text);}
 export function normalizedDish(value){return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();}
 function dishVoteKey(mealId,course,value){return JSON.stringify([mealId,course,normalizedDish(value)]);}
+// Unchanged starter rows are suggestions, even when another course was saved.
+function isStarter(meal,course,item){
+  if(!item.id.startsWith('legacy-'))return false;
+  return itemsFromText(DEFAULT_MENUS[meal.id]?.[course],course).some(row=>row.id===item.id&&normalizedDish(row.text)===normalizedDish(item.text));
+}
 export function statisticsSnapshot(state,actor){
   if(!state.families.some(f=>f.id===actor.familyId))fail('Acceso de familia no válido.',403);
   return {familyId:actor.familyId,meals:state.meals.map(meal=>({id:meal.id,day:meal.day,type:meal.type,name:meal.name,families:state.families.map(family=>({id:family.id,name:family.name,items:Object.fromEntries(coursesForMeal(meal).map(course=>[course,state.preferences[family.id][meal.id].items[course].map(item=>{
-    const voters=item.excluded?[]:(state.dishVotes[dishVoteKey(meal.id,course,item.text)]??[]).filter(id=>state.families.some(f=>f.id===id));
-    const matchingFamilies=item.excluded?0:state.families.filter(f=>state.preferences[f.id][meal.id].items[course].some(i=>!i.excluded&&normalizedDish(i.text)===normalizedDish(item.text))).length;
-    return {...item,votes:voters.length,voted:voters.includes(actor.familyId),supporters:voters.map(id=>state.families.find(f=>f.id===id).name),matchingFamilies};
+    const key=dishVoteKey(meal.id,course,item.text);
+    const proposers=item.excluded?[]:state.families.filter(f=>state.preferences[f.id][meal.id].items[course].some(i=>!i.excluded&&!isStarter(meal,course,i)&&dishVoteKey(meal.id,course,i.text)===key));
+    const ids=new Set([...(state.dishVotes[key]??[]),...proposers.map(f=>f.id)]);
+    const voters=item.excluded?[]:state.families.filter(f=>ids.has(f.id));
+    return {...item,votes:voters.length,voted:!item.excluded&&ids.has(actor.familyId),proposed:proposers.some(f=>f.id===actor.familyId),supporters:voters.map(f=>f.name),matchingFamilies:proposers.length};
   })]))}))}))};
 }
 function removeOrphanVotes(state){

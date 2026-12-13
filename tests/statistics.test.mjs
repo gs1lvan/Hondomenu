@@ -24,16 +24,16 @@ test('Cada familia cuenta una vez por plato aunque aparezca en varios menús; se
  const state=newGroup();edit(state,'f1',[item('a','Queso'),item('b','Pan')]);edit(state,'f2',[item('c','  QUÉSO  ')]);
  vote(state,'f3','f1','a');vote(state,'f3','f2','c');vote(state,'f3','f1','b');vote(state,'f4','f1','a');
  const first=shared(state,'f3').families[0].items.aperitivos;
- assert.equal(first[0].votes,2);assert.equal(first[0].voted,true);assert.equal(first[0].matchingFamilies,2);assert.equal(first[1].votes,1);
- assert.equal(shared(state).families[1].items.aperitivos[0].votes,2);
- vote(state,'f3','f2','c',false);assert.equal(shared(state,'f3').families[0].items.aperitivos[0].votes,1);assert.equal(shared(state,'f3').families[0].items.aperitivos[0].voted,false);
+ assert.equal(first[0].votes,4);assert.equal(first[0].voted,true);assert.equal(first[0].matchingFamilies,2);assert.equal(first[1].votes,2);
+ assert.equal(shared(state).families[1].items.aperitivos[0].votes,4);
+ vote(state,'f3','f2','c',false);assert.equal(shared(state,'f3').families[0].items.aperitivos[0].votes,3);assert.equal(shared(state,'f3').families[0].items.aperitivos[0].voted,false);
 });
 test('Tachar, borrar o renombrar no traslada votos a otro plato y conserva los apoyos de opciones que siguen activas',()=>{
  const state=newGroup();edit(state,'f1',[item('a','Queso')]);edit(state,'f2',[item('b','Queso')]);vote(state,'f3','f1','a');
- edit(state,'f1',[item('a','Queso',true)]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,0);assert.equal(shared(state).families[1].items.aperitivos[0].votes,1);assert.throws(()=>vote(state,'f4','f1','a'),e=>e.status===409);
+ edit(state,'f1',[item('a','Queso',true)]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,0);assert.equal(shared(state).families[1].items.aperitivos[0].votes,2);assert.throws(()=>vote(state,'f4','f1','a'),e=>e.status===409);
  edit(state,'f2',[]);assert.equal(Object.keys(state.dishVotes).length,0);
- edit(state,'f1',[item('a','Queso')]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,0);
- vote(state,'f3','f1','a');edit(state,'f1',[item('a','Tomate')]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,0);
+ edit(state,'f1',[item('a','Queso')]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,1);
+ vote(state,'f3','f1','a');edit(state,'f1',[item('a','Tomate')]);assert.equal(shared(state).families[0].items.aperitivos[0].votes,1);
 });
 test('Estadística comparte platos pero no notas del menú ni datos del perfil',()=>{
  const state=newGroup();edit(state,'f2',[item('a','Plato compartido')]);state.families[1].notes='Alergia privada';state.families[1].adults=23;
@@ -61,4 +61,20 @@ test('Estadística exige sesión, conserva votos simultáneos de dos familias y 
  const reloaded=await(await call(DB,`${path}/statistics`,null,b.token)).json();assert.equal(reloaded.statistics.meals[0].families[0].items.aperitivos[0].votes,1);assert.equal(reloaded.statistics.meals[0].families[0].items.aperitivos[0].voted,false);
  const another=await(await call(DB,'/api/groups',{})).json();assert.equal((await call(DB,`/api/groups/${another.roomId}/statistics`,null,b.token)).status,401);
  }finally{DB.close();}
+});
+test('Las propuestas guardadas y votos anteriores de la misma familia cuentan una vez',()=>{
+ const state=newGroup();
+ edit(state,'f1',[item('a','Pan'),item('b',' PAN ')]);
+ const dish=()=>shared(state,'f1').families[0].items.aperitivos[0];
+ assert.equal(dish().votes,1);assert.equal(dish().proposed,true);
+ vote(state,'f1','f1','a');edit(state,'f2',[item('c','Pan')]);
+ assert.equal(dish().votes,2);assert.equal(dish().supporters.length,2);
+ vote(state,'f1','f1','a',false);assert.equal(dish().votes,2);
+});
+test('Guardar otro apartado no da votos a las sugerencias iniciales',()=>{
+ const state=newGroup(),items=structuredClone(state.preferences.f1['31-lunch'].items);
+ items.primero[0].text='Crema de puerros';
+ applyAction(state,{type:'setMeal',mealId:'31-lunch',expectedVersion:0,fields:{},items},actor('f1'));
+ const menu=shared(state,'f1').families[0].items;
+ assert.equal(menu.aperitivos[0].votes,0);assert.equal(menu.primero[0].votes,1);
 });

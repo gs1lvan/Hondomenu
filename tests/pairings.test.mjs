@@ -14,7 +14,7 @@ test('Se guarda, recupera y vota un maridaje con los mismos permisos que los pla
  applyAction(state,{type:'setMeal',mealId:'31-lunch',expectedVersion:0,fields:{notes:'Nota'},items:{maridajes:[{id:'drink-1',text:'Agua con limón',excluded:false}]}},{familyId:'f1'});
  assert.equal(familySnapshot(state,{familyId:'f1'}).meals[0].fields.maridajes,'Agua con limón');
  applyAction(state,{type:'voteDish',mealId:'31-lunch',targetFamilyId:'f1',course:'maridajes',itemId:'drink-1',voted:true},{familyId:'f2'});
- assert.equal(statisticsSnapshot(state,{familyId:'f2'}).meals[0].families[0].items.maridajes[0].votes,1);
+ assert.equal(statisticsSnapshot(state,{familyId:'f2'}).meals[0].families[0].items.maridajes[0].votes,2);
  assert.throws(()=>applyAction(state,{type:'setMeal',familyId:'f1',mealId:'31-lunch',expectedVersion:1,fields:{},items:{}},{familyId:'f2'}),e=>e.status===403);
 });
 test('Actualizar un menú desde un cliente anterior conserva los maridajes; vaciarlos expresamente los borra',()=>{
