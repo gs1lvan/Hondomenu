@@ -273,3 +273,9 @@ html.is-loading body{overflow:hidden}
 .food-group summary i:is(.escalivada-icon,.macedonia-icon){background-image:url('./escalivada-macedonia.webp');background-size:200% 100%}
 .food-group summary i.escalivada-icon{background-position:left center!important}
 .food-group summary i.macedonia-icon{background-position:right center!important}
+.food-group summary i:is(.mango-icon,.snacks-icon,.granada-icon,.perritos-calientes-icon,.gofres-icon){background-image:url('./meriendas.webp');background-size:300% 200%;mix-blend-mode:multiply}
+.food-group summary i.mango-icon{background-position:0 0!important}
+.food-group summary i.snacks-icon{background-position:50% 0!important}
+.food-group summary i.granada-icon{background-position:100% 0!important}
+.food-group summary i.perritos-calientes-icon{background-position:0 100%!important}
+.food-group summary i.gofres-icon{background-position:50% 100%!important}

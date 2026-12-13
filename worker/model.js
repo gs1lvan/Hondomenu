@@ -246,7 +246,12 @@ export const foods=[
  ['Sin clasificar','#83908f',''],
  ['Nachos','#e9a323','nachos?|totopos?'],
  ['Escalivada','#d66332','escalivadas?|escalibadas?|verduras? asadas?|hortalizas? asadas?'],
- ['Macedonia','#dc617c','macedonias?|ensalada de frutas?|frutas? (?:en |a )?(?:trocitos|trozos|dados|cubitos)|frutas? cortadas?']
+ ['Macedonia','#dc617c','macedonias?|ensalada de frutas?|frutas? (?:en |a )?(?:trocitos|trozos|dados|cubitos)|frutas? cortadas?'],
+ ['Mango','#eca721','mangos?'],
+ ['Snacks','#e95840','snacks?|snaks?|chips|patatas de bolsa|gusanitos|palomitas'],
+ ['Granada','#bf2544','granadas?'],
+ ['Perritos calientes','#c97032','perritos?(?: calientes?)?|hot ?dogs?'],
+ ['Gofres','#d69c31','gofres?|waffles?']
 ];
 const unknownFood=foods.findIndex(([, ,words])=>!words);
 const foodRules=foods.map(([, ,words])=>words&&new RegExp('\\b(?:'+words+')\\b'));

@@ -190,9 +190,10 @@ function dailyFoods(meals,expanded=false){
       <h3>${key==='aperitivos'?'Aperitivos':typeNames[key]}</h3>
       ${groups.map(({id,entries})=>{
       const rowKey=key+'-'+id;
+      const iconClass=['Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?foods[id][0].toLowerCase().replaceAll(' ','-')+'-icon':'';
       const [label,color]=foods[id];
       return `<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}>
-        <summary><i class="${['Nachos','Escalivada','Macedonia'].includes(label)?label.toLowerCase()+'-icon':''}" aria-hidden="true" style="background-position:${id%6*20}% ${Math.floor(id/6)*20}%"></i>
+        <summary><i class="${iconClass}" aria-hidden="true" style="background-position:${id%6*20}% ${Math.floor(id/6)*20}%"></i>
         <span>${label}</span><span class="food-track" aria-hidden="true"><b style="width:${100*entries.length/max}%;background:${color}"></b></span><strong>${entries.length}</strong></summary>
         <ul>${entries.map(({item,type,course})=>`<li>${esc(item.text)} ${key==='breakfast'?'':`<small>· ${key==='aperitivos'?typeNames[type]:COURSES[course]}</small>`}
           ${item.proposed?`<label>Ingrediente principal<select data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label>`:''}</li>`).join('')}</ul>
