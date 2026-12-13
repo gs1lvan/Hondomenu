@@ -201,7 +201,7 @@ function dailyFoods(meals,expanded=false){
         <summary><i class="${iconClass}" aria-hidden="true" style="${iconStyle}"></i>
         <span>${label}</span><span class="food-track" aria-hidden="true"><b style="width:${100*entries.length/max}%;background:${color}"></b></span><strong>${entries.length}</strong></summary>
         <ul>${entries.map(({item,type,course})=>`<li>${esc(item.text)} ${key==='breakfast'?'':`<small>· ${key==='aperitivos'?typeNames[type]:COURSES[course]}</small>`}
-          ${item.proposed?`<label>Ingrediente principal<select data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label>`:''}</li>`).join('')}</ul>
+          ${item.proposed?`<label>Ingrediente principal<select data-slot="${type}-${course}" data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label>`:''}</li>`).join('')}</ul>
         </details>`;
     }).join('')}</section>`).join('')||'<p>Aún no hay platos con apoyos para este día.</p>'}
     ${sections.length?'<p class="food-note">Pulsa una barra para ver los platos. Cada plato con apoyo cuenta una vez por turno y apartado.</p>':''}</details>`;
@@ -216,7 +216,16 @@ document.addEventListener('change',async event=>{
     const result=await request(`/api/groups/${access.roomId}/actions`,{action:{type:'classifyFood',name:select.dataset.food,index:Number(select.value),previous}});
     accept(result);
     if(result.revision>=statisticsRevision){statistics=result.statistics;statisticsRevision=result.revision;}
-    render();toast('Categoría guardada para este plato.');
+    render();
+    // The dish can move to another bar or even another section.
+    const updated=[...app.querySelectorAll('select[data-food]')].find(el=>
+      el.dataset.food===select.dataset.food&&el.dataset.slot===select.dataset.slot);
+    if(updated){
+      updated.closest('.food-group').open=true;
+      updated.focus({preventScroll:true});
+      updated.scrollIntoView({block:'nearest'});
+    }
+    toast('Categoría guardada para este plato.');
   }catch(e){select.value=previous;toast(e.message);if(e.status===409)await loadStatistics().catch(()=>{});}
   finally{busy=false;select.disabled=false;}
 });

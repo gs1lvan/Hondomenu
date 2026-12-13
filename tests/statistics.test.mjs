@@ -290,3 +290,32 @@ test('Postres separa los dulces y frutas del resto de cada turno antes de Bebida
    assert.match(parts[2],/Sidra/);
  }
 });
+
+test('El selector sigue abierto al cambiar de barra y permite rectificar',async()=>{
+ const model=await import('../worker/model.js');
+ const state=newGroup();
+ const name='Hummus de mejillones';
+ edit(state,'f1',[item('a',name)]);
+ const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
+ let change,select,group;
+ const render=()=>{
+   const meal=shared(state,'f1');
+   const dish=meal.families[0].items.aperitivos[0];
+   assert.equal(dish.votes,1);
+   group={open:false};
+   select={dataset:{food:name,slot:'lunch-aperitivos',previous:String(dish.food)},matches:()=>true,closest:()=>group,focus(){},scrollIntoView(){}};
+ };
+ render();
+ const env={document:{addEventListener:(_,fn)=>change=fn},app:{querySelectorAll:()=>[select]},busy:false,access:{},statisticsRevision:0,accept(){},render,toast(){},request:async(_,{action})=>{
+   applyAction(state,action,actor('f1'));
+   return {revision:1,statistics:{}};
+ }};
+ (await import('node:vm')).runInNewContext(source.slice(source.indexOf("document.addEventListener('change',async"),source.indexOf('function renderStatistics()')),env);
+ for(const label of ['Marisco','Legumbres','Marisco']){
+   select.value=String(model.foodIndex(label==='Marisco'?'Langostinos':'Hummus'));
+   await change({target:select});
+   assert.equal(group.open,true);
+   assert.equal(model.foods[select.dataset.previous][0],label);
+   assert.ok(!select.disabled);
+ }
+});
