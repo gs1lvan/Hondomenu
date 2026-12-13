@@ -232,7 +232,7 @@ export const foods=[
  ['Lácteos','#e3b51d','leche|quesos?|yogur(es)?|yogurt|lacteos|mantequilla|nata|cuajada'],
  ['Pizza','#d65d37','pizzas?'],
  ['Hamburguesa','#ae7237','hamburguesas?|burgers?'],
- ['Sopa','#ce7942','sopas?|cremas?|caldos?|gazpacho|salmorejo|pures?|consome'],
+ ['Sopa','#ce7942','sopas?|sopitas?|cremas?|caldos?|calditos?|gazpacho|salmorejo|pures?|consomes?'],
  ['Ensalada','#449d65','ensaladas?|ensaladillas?'],
  ['Embutidos','#bf5553','embutidos?|chorizos?|salchichas?|jamon|fuet|salchichon|lomo embuchado|morcillas?|pate|salami'],
  ['Dulces','#cd769d','tartas?|pasteles?|dulces?|postres?|turrones|turron|bizcochos?|flan|churros|bolleria|galletas?|roscon|polvorones|croissants?|tortitas|brownies?'],

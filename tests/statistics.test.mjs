@@ -234,3 +234,15 @@ test('Comida y cena dejan las bebidas al final aunque tengan más platos',async(
    assert.ok(groups.slice(1).every(g=>g.drink));
  }
 });
+
+test('Caldos, sopitas y consomés comparten la barra de Sopa y mantienen sus nombres',async()=>{
+ const {foodSections,foods}=await import('../worker/model.js');
+ const names=['Caldo','Caldito calentito','Sopa','Sopita de pollo','Consomé','Consome','Consomés','Calditos','Sopitas'];
+ const s=newGroup();
+ edit(s,'f1',names.map((name,i)=>item('dish-'+i,name)));
+ const [{groups}]=foodSections([shared(s)]);
+ assert.equal(groups.length,1);
+ assert.equal(foods[groups[0].id][0],'Sopa');
+ assert.equal(groups[0].entries.length,names.length-1); // Consomé y Consome ya se unifican por tilde.
+ assert.ok(groups[0].entries.some(e=>e.item.text==='Caldito calentito'));
+});
