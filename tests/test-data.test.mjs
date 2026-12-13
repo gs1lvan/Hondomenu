@@ -39,7 +39,8 @@ test('Retirar ejemplos conserva platos nuevos y modificados, y los campos vacío
 });
 test('Retirar todas las copias de un ejemplo elimina sus votos sin tocar las notas',()=>{
  const state=newGroup();
- applyAction(state,{type:'voteDish',mealId:'31-lunch',targetFamilyId:'f1',course:'aperitivos',itemId:state.preferences.f1['31-lunch'].items.aperitivos[0].id,voted:true},{familyId:'f1'});
+ // Simulate a ballot recorded against a default before the voting list was filtered.
+ state.dishVotes[JSON.stringify(['31-lunch','aperitivos',state.preferences.f1['31-lunch'].items.aperitivos[0].text.toLowerCase()])]=['f1'];
  assert.equal(Object.keys(state.dishVotes).length,1);
  const families=Object.fromEntries(state.families.map(f=>[f.id,{'31-lunch':{aperitivos:[{...state.preferences[f.id]['31-lunch'].items.aperitivos[0]}]}}]));
  state.preferences.f1['31-lunch'].fields.notes='Conservar esta nota';

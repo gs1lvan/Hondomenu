@@ -108,3 +108,19 @@ test('Guardar todo envía un traslado en una sola revisión y descarta las estad
    assert.equal(saved.meals.find(m=>m.id==='31-lunch').items.segundo.length,0);
  }finally{h.DB.close();}
 });
+
+test('Cada apertura vacía la vista y descarta respuestas de una apertura anterior',async()=>{
+ const h=await setup();
+ try{
+  Object.assign(h.context,{AbortController,window:{scrollTo(){}}});
+  const run=code=>runInContext(code,h.context);
+  run("globalThis.queue=[];statistics={old:true};request=()=>new Promise(resolve=>queue.push(resolve))");
+  const first=run('openVoting()');
+  assert.equal(run('statistics'),null);
+  const second=run('openVoting()');
+  assert.equal(run('queue.length'),2);
+  run("queue[1]({revision:2,statistics:{meals:[]}})");await second;
+  run("queue[0]({revision:2,statistics:{old:true}})");await first;
+  assert.equal(run('statistics.meals.length'),0);
+ }finally{h.DB.close();}
+});

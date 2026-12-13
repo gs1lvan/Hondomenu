@@ -36,7 +36,7 @@ const navigation=$('#navigation');
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6500);}
 function saveAccess(){try{localStorage.setItem(storage,JSON.stringify(access));}catch{toast('No se pudo recordar la sesión. Podrás volver a entrar con tu palabra de acceso.');}}
 async function request(path,body,token=access?.token,signal){
-  let response;try{response=await fetch(API_BASE+path,{signal,method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});}catch{throw new Error(body?'No se ha podido guardar. Comprueba tu conexión e inténtalo de nuevo.':'No se pudo cargar la información. Comprueba tu conexión e inténtalo de nuevo.');}
+  let response;try{response=await fetch(API_BASE+path,{signal,cache:'no-store',method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{})},...(body?{body:JSON.stringify(body)}:{})});}catch{throw new Error(body?'No se ha podido guardar. Comprueba tu conexión e inténtalo de nuevo.':'No se pudo cargar la información. Comprueba tu conexión e inténtalo de nuevo.');}
   let data;try{data=await response.json();}catch{throw new Error('No se pudo conectar con el menú.');}
   if(!response.ok){const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;e.mealId=data.mealId;throw e;}return data;
 }
@@ -133,9 +133,32 @@ function mealForm(meal){
   return `<section class="menu-card"><div class="menu-heading"><div><p class="date-label">${DAYS.find(d=>d.id===meal.day).label}</p><h2>${esc(meal.name)}</h2></div><span class="save-state ${draft?.dirty?'unsaved':''}" id="save-state">${draft?.dirty?'Sin guardar':meal.version===0?'':filled?'Guardado':''}</span></div><form id="meal-form" data-meal="${meal.id}"><div class="course-grid ${meal.type==='breakfast'?'breakfast-grid':''}">${courses.map(course=>dishList(course,items?.[course]??itemsFromText(fields[course]??'',course))).join('')}</div><p class="list-hint">${filled?'Tacha un plato para descartarlo o pulsa × para borrarlo.':'Pulsa en un apartado para añadir tus platos y después pulsa Guardar todo.'}</p><label class="field notes-field"><span>Algún detalle más <small>Opcional</small></span><textarea name="notes" maxlength="2000" rows="2" placeholder="Alternativas, ingredientes que preferís evitar…">${esc(fields.notes)}</textarea></label><div class="save-row"><p id="meal-message" role="status">${[...drafts.values()].some(d=>d.dirty)?'Hay cambios sin guardar. Guarda de una vez los menús de todos los días.':'Guardar todo guarda los menús de todos los días de vuestra familia.'}</p><button class="btn" type="submit">Guardar todo</button></div><p id="form-error" class="form-error" role="alert"></p></form></section>`;
 }
 function fitDishInputs(){document.querySelectorAll('.dish-text').forEach(input=>{input.style.height='auto';input.style.height=`${input.scrollHeight}px`;});}
+let statsGeneration=0,statsError='';
+async function openVoting(){
+  const generation=++statsGeneration;
+  view='statistics';statistics=null;statisticsRenderedRevision=-1;statsError='';
+  render();window.scrollTo(0,0);
+  try{await loadStatistics();}
+  catch(e){
+    if(generation!==statsGeneration||view!=='statistics'||statistics)return;
+    if(e.status===401){forgetSession();render();toast(e.message);return;}
+    statsError='No se han podido actualizar los platos.';
+    online=false;renderStatistics();
+  }
+}
 async function loadStatistics(renderChanges=true){
-  const data=await request(`/api/groups/${access.roomId}/statistics`);
-  if(data.revision<Math.max(revision,statisticsRevision))return;
+  const generation=statsGeneration,session=access;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  let data;
+  try{data=await request(`/api/groups/${access.roomId}/statistics`,undefined,access.token,controller.signal);}
+  finally{clearTimeout(timer);}
+  if(generation!==statsGeneration||session!==access)return;
+  if(data.revision<Math.max(revision,statisticsRevision)){
+    if(!statistics)throw new Error('Actualiza los menús.');
+    return;
+  }
+  statsError='';
   const changed=JSON.stringify(statistics)!==JSON.stringify(data.statistics)||!!shoppingError;shoppingError='';statistics=data.statistics;statisticsRevision=data.revision;online=true;
   if((view==='statistics'||view==='shopping')&&renderChanges&&!navigation?.open&&(changed||statisticsRenderedRevision!==statisticsRevision||view==='statistics'&&!$('#voting-dishes')||view==='shopping'&&!$('#shopping-days')))render();else sync();
 }
@@ -143,13 +166,17 @@ const supportIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" s
 function statsDish({item,familyId},course){
   const count=`${item.votes} ${item.votes===1?'apoyo':'apoyos'}`;
   const label=item.proposed?'Tu menú ya apoya':item.voted?'Retirar mi apoyo a':'Apoyar';
-  return `<li class="stats-dish"><div class="stats-dish-name">${esc(item.text)}</div><button type="button" class="vote-btn stats-vote ${item.voted?'voted':''}" ${item.proposed?'disabled':'data-do="vote"'} data-family="${familyId}" data-course="${course}" data-item="${item.id}" aria-pressed="${item.voted}" aria-label="${label} ${esc(item.text)} · ${count}" title="${item.proposed?'Ya está en tu menú':count}">${supportIcon}<span aria-hidden="true">${item.votes}</span></button></li>`;
+  return `<li class="stats-dish"><div class="stats-dish-name">${esc(item.text)}</div><button type="button" class="vote-btn stats-vote ${item.voted?'voted':''}" ${item.proposed?'disabled':'data-do="vote"'} data-name="${esc(item.text)}" data-family="${familyId}" data-course="${course}" data-item="${item.id}" aria-pressed="${item.voted}" aria-label="${label} ${esc(item.text)} · ${count}" title="${item.proposed?'Ya está en tu menú':count}">${supportIcon}<span aria-hidden="true">${item.votes}</span></button></li>`;
 }
 function votingList(meal){
-  return coursesForMeal(meal).map(course=>{
+  const list=coursesForMeal(meal).map(course=>{
     const dishes=votingDishes(meal,course);
     return dishes.length?`<section class="stats-course"><h3>${summaryCourseNames[course]}</h3><ul>${dishes.map(dish=>statsDish(dish,course)).join('')}</ul></section>`:'';
-  }).join('')||'<p class="empty-dishes">Todavía no hay platos para votar.</p>';
+  }).join('');
+  const pending=drafts.get(meal.id)?.dirty?'<p class="voting-hint">Tienes cambios sin guardar. Aquí se muestran los menús guardados.</p>':'';
+  if(!list)return pending+'<p class="empty-dishes">Ninguna familia ha propuesto platos para este turno.</p>';
+  const own=coursesForMeal(meal).some(course=>votingDishes(meal,course).some(({item})=>item.proposed));
+  return pending+`<p class="voting-hint">${own?'Tu menú ya cuenta.':'Propuestas de otras familias.'} Pulsa ${supportIcon} para apoyar.</p>`+list;
 }
 const summaryCourseNames={breakfast:'Desayunos',aperitivos:'Aperitivos',primero:'Primeros',segundo:'Segundos',postre:'Postres',maridajes:'Maridajes'};
 function dailyFoods(meals,expanded=false){
@@ -192,7 +219,7 @@ function renderStatistics(){
   const currentDay=DAYS.find(d=>d.id===day);if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
   const meal=statistics?.meals.find(m=>m.id===`${day}-${mealType}`),popular=$('.daily-popular');
   const popularOpen=popular?.dataset.day===day&&popular.open;
-  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Ver platos para votar</h1></section>${statistics?dailyFoods(statistics.meals.filter(m=>m.day===day),popularOpen):''}<nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><p class="voting-hint">Tu menú ya cuenta. Pulsa ${supportIcon} para apoyar otros platos.</p><div id="voting-dishes">${votingList(meal)}</div></section>`}${statusFooter()}`;
+  app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Ver platos para votar</h1></section>${statistics?dailyFoods(statistics.meals.filter(m=>m.day===day),popularOpen):''}<nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${!meal?statsError?`<p role="alert">${esc(statsError)}</p>${button('Reintentar','statistics')}`:'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>':`<section class="statistics-card"><h2>${currentDay.label} · ${typeNames[mealType]}</h2><div id="voting-dishes">${votingList(meal)}</div></section>`}${statusFooter()}`;
   sync();
 }
 function loadShoppingProgress(){
@@ -237,7 +264,7 @@ function editDish(target,operation){
 function showModal(title,content){$('#modal-content').innerHTML=`<div class="modal-head"><h2 id="modal-title">${esc(title)}</h2>${button('×','close','icon-btn','aria-label="Cerrar"')}</div><div class="modal-body">${content}</div>`;if(!modal.open)modal.showModal();}
 function closeModal(){modal.close();}
 function profile(){profileVersion=state.family.version;const f=state.family;showModal('Nuestra familia',`<form id="profile-form"><label class="field"><span>Nombre de la familia</span><input name="name" readonly maxlength="50" value="${esc(f.name)}"></label><div class="field-row"><label class="field"><span>Adultos</span><input type="number" min="0" max="50" name="adults" required value="${f.adults}"></label><label class="field"><span>Niños</span><input type="number" min="0" max="50" name="children" required value="${f.children}"></label></div><label class="field"><span>Alergias, intolerancias o preferencias</span><textarea name="notes" maxlength="1000" rows="3">${esc(f.notes)}</textarea></label>${errorNode}<div class="modal-actions"><button class="btn" type="submit">Guardar familia</button></div></form><div class="family-session">${button('Cerrar sesión','logout','text-btn')}</div>`);}
-function forgetSession(){navigation?.close();shoppingRoom=null;shoppingChoices={};shoppingChecked=new Set();shoppingError='';tutorial.close({remember:false});access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;statisticsRenderedRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
+function forgetSession(){statsGeneration++;navigation?.close();shoppingRoom=null;shoppingChoices={};shoppingChecked=new Set();shoppingError='';tutorial.close({remember:false});access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;statisticsRenderedRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
 async function logout(){if(busy)return;busy=true;try{await request('/api/logout',{});}catch{}finally{busy=false;forgetSession();history.replaceState(null,'',location.pathname+location.search);closeModal();render();toast('Sesión cerrada');}}
 document.addEventListener('input',event=>{
   const form=event.target.closest('#meal-form');if(!form)return;capture(form);
@@ -258,14 +285,14 @@ document.addEventListener('click',async event=>{
   if(d.do==='arrival'){arrivalFinished=playArrivalIntro({replay:true});return arrivalFinished;}
   if(d.do==='tutorial'){if(busy)return;if(view!=='menu'){view='menu';render();}return tutorial.start();}
   if(d.do==='shopping'){if(busy)return;view='shopping';shoppingError='';render();window.scrollTo(0,0);try{await loadStatistics();}catch(e){if(e.status===401){forgetSession();render();}else{shoppingError=e.message;online=false;renderShopping();}}return;}
-  if(d.do==='statistics'){if(busy)return;view='statistics';render();window.scrollTo(0,0);try{await loadStatistics();window.scrollTo(0,0);}catch(e){if(e.status===401){forgetSession();render();}toast(e.message);}return;}
+  if(d.do==='statistics'){if(!busy)return openVoting();return;}
   if(d.do==='menu'){view='menu';render();window.scrollTo(0,0);return;}
   if(d.do==='add-dish')return editDish(target,'add');
   if(d.do==='toggle-dish')return editDish(target,'toggle');
   if(d.do==='delete-dish')return editDish(target,'delete');
   if(d.do==='vote'){
     if(busy)return;busy=true;target.disabled=true;
-    try{const result=await request(`/api/groups/${access.roomId}/actions`,{action:{type:'voteDish',mealId:`${day}-${mealType}`,targetFamilyId:d.family,course:d.course,itemId:d.item,voted:target.getAttribute('aria-pressed')!=='true'}});accept(result);if(result.revision>=statisticsRevision){statistics=result.statistics;statisticsRevision=result.revision;}render();}
+    try{const result=await request(`/api/groups/${access.roomId}/actions`,{action:{type:'voteDish',name:d.name,mealId:`${day}-${mealType}`,targetFamilyId:d.family,course:d.course,itemId:d.item,voted:target.getAttribute('aria-pressed')!=='true'}});accept(result);if(result.revision>=statisticsRevision){statistics=result.statistics;statisticsRevision=result.revision;}render();}
     catch(e){toast(e.message);if(e.status===409)try{await loadStatistics();}catch{}}finally{busy=false;target.disabled=false;}return;
   }
   if(d.do==='day')return selectDay(d.day);

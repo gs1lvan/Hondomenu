@@ -63,12 +63,13 @@ export function normalizedDish(value){return String(value).normalize('NFD').repl
 function dishVoteKey(mealId,course,value){return JSON.stringify([mealId,course,normalizedDish(value)]);}
 // Unchanged starter rows are suggestions, even when another course was saved.
 function isStarter(meal,course,item){
+  if(item.id.startsWith('demo-'))return true;
   if(!item.id.startsWith('legacy-'))return false;
   return itemsFromText(DEFAULT_MENUS[meal.id]?.[course],course).some(row=>row.id===item.id&&normalizedDish(row.text)===normalizedDish(item.text));
 }
 export function statisticsSnapshot(state,actor){
   if(!state.families.some(f=>f.id===actor.familyId))fail('Acceso de familia no válido.',403);
-  return {familyId:actor.familyId,meals:state.meals.map(meal=>({id:meal.id,day:meal.day,type:meal.type,name:meal.name,families:state.families.map(family=>({id:family.id,name:family.name,items:Object.fromEntries(coursesForMeal(meal).map(course=>[course,state.preferences[family.id][meal.id].items[course].map(item=>{
+  return {familyId:actor.familyId,meals:state.meals.map(meal=>({id:meal.id,day:meal.day,type:meal.type,name:meal.name,families:state.families.map(family=>({id:family.id,name:family.name,items:Object.fromEntries(coursesForMeal(meal).map(course=>[course,state.preferences[family.id][meal.id].items[course].filter(item=>!isStarter(meal,course,item)&&item.text.trim()).map(item=>{
     const key=dishVoteKey(meal.id,course,item.text);
     const proposers=item.excluded?[]:state.families.filter(f=>state.preferences[f.id][meal.id].items[course].some(i=>!i.excluded&&!isStarter(meal,course,i)&&dishVoteKey(meal.id,course,i.text)===key));
     const ids=new Set([...(state.dishVotes[key]??[]),...proposers.map(f=>f.id)]);
@@ -81,7 +82,7 @@ function positions(state,owner){
   const active=new Set(),mine=new Map();
   for(const family of state.families)for(const meal of state.meals)for(const course of coursesForMeal(meal)){
     for(const item of state.preferences[family.id][meal.id].items[course]){
-      if(item.excluded)continue;
+      if(item.excluded||isStarter(meal,course,item))continue;
       const key=dishVoteKey(meal.id,course,item.text);
       active.add(key);
       if(family.id===owner&&!isStarter(meal,course,item))mine.set(key,normalizedDish(item.text));
@@ -145,7 +146,7 @@ export function applyAction(state,a,actor){
     if(!meal||!coursesForMeal(meal).includes(a.course))fail('Plato no encontrado.',404);
     const target=state.families.find(f=>f.id===a.targetFamilyId);
     const item=target&&state.preferences[target.id][meal.id].items[a.course].find(i=>i.id===a.itemId);
-    if(!item||item.excluded)fail('Este plato ya no está disponible para votar.',409);
+    if(!item||item.excluded||isStarter(meal,a.course,item)||(a.name!==undefined&&normalizedDish(a.name)!==normalizedDish(item.text)))fail('Este plato ya no está disponible para votar.',409);
     if(typeof a.voted!=='boolean')fail('Revisa el voto.');
     const key=dishVoteKey(meal.id,a.course,item.text),voters=new Set(state.dishVotes[key]??[]);
     if(a.voted)voters.add(actor.familyId);else voters.delete(actor.familyId);
@@ -184,7 +185,9 @@ function writeMeal(state,a,own){
     items[course]=list.map(item=>{
       if(!item||typeof item.id!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(item.id)||ids.has(item.id)||typeof item.excluded!=='boolean')fail('Revisa la lista de platos.');
       ids.add(item.id);const value=text(item.text,2000);if(/[\r\n]/.test(value))fail('Escribe cada plato en una línea distinta.');
-      return {id:item.id,text:value,excluded:item.excluded};
+      const example=item.id.startsWith('demo-')&&saved.items[course]?.find(i=>i.id===item.id);
+      const id=example&&normalizedDish(example.text)!==normalizedDish(value)?crypto.randomUUID():item.id;
+      return {id,text:value,excluded:item.excluded};
     }).filter(item=>item.text);
     fields[course]=text(items[course].map(item=>item.text).join('\n'));
   }

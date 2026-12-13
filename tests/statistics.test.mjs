@@ -53,6 +53,8 @@ test('Estadística exige sesión, conserva votos simultáneos de dos familias y 
  const a=await(await call(DB,'/api/groups',{})).json(),path=`/api/groups/${a.roomId}`;
  const b=await(await call(DB,`${path}/access`,{familyId:'f2'},a.token)).json();
  assert.equal((await call(DB,`${path}/statistics`)).status,401);
+ const saved=await call(DB,`${path}/actions`,{action:{type:'setMeal',mealId:'31-lunch',expectedVersion:0,fields:{aperitivos:'Cogollos'}}},a.token);
+ assert.equal(saved.status,200);
  const stats=await(await call(DB,`${path}/statistics`,null,b.token)).json();const dish=stats.statistics.meals[0].families[0].items.aperitivos[0];
  const action={type:'voteDish',mealId:'31-lunch',course:'aperitivos',targetFamilyId:'f1',itemId:dish.id,voted:true};
  const responses=await Promise.all([call(DB,`${path}/actions`,{action},a.token),call(DB,`${path}/actions`,{action},b.token)]);assert.deepEqual(responses.map(r=>r.status),[200,200]);
@@ -76,7 +78,7 @@ test('Guardar otro apartado no da votos a las sugerencias iniciales',()=>{
  items.primero[0].text='Crema de puerros';
  applyAction(state,{type:'setMeal',mealId:'31-lunch',expectedVersion:0,fields:{},items},actor('f1'));
  const menu=shared(state,'f1').families[0].items;
- assert.equal(menu.aperitivos[0].votes,0);assert.equal(menu.primero[0].votes,1);
+ assert.deepEqual(menu.aperitivos,[]);assert.equal(menu.primero[0].votes,1);
 });
 
 test('Una fila por plato activo y apartado, con el total compartido y un destino válido para votar',async()=>{
@@ -195,4 +197,16 @@ test('Un conflicto de versión cancela todo el traslado',()=>{
  const s=moved(),before=structuredClone(s);
  assert.throws(()=>saveMenus(s,changeMeal('31-lunch',null,1),changeMeal('2-dinner','Pollo al horno',3)),e=>e.status===409&&e.mealId==='2-dinner');
  assert.deepEqual(s,before);
+});
+
+test('La comida del 31 se recalcula sin ejemplos, platos tachados ni votos sueltos',async()=>{
+ const {votingDishes}=await import('../worker/model.js');
+ const s=newGroup(),rows=()=>votingDishes(shared(s),'aperitivos');
+ edit(s,'f1',[]);edit(s,'f2',[item('demo-test-aperitivos-0','Pan'),item('b','Queso',true)]);
+ assert.deepEqual(rows(),[]);
+ edit(s,'f3',[item('c','Cogollos')]);vote(s,'f1','f3','c');
+ assert.equal(rows()[0].item.votes,2);
+ edit(s,'f3',[]);assert.deepEqual(rows(),[]);
+ edit(s,'f3',[item('c','Hummus')]);
+ assert.throws(()=>applyAction(s,{type:'voteDish',name:'Cogollos',mealId:'31-lunch',course:'aperitivos',targetFamilyId:'f3',itemId:'c',voted:true},actor('f1')),e=>e.status===409);
 });
