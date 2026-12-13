@@ -1,4 +1,4 @@
-import {DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish,votingDishes,foods,foodGroups} from './model.js';
+import {DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish,votingDishes,foods,foodSections} from './model.js';
 import {API_BASE} from './config.js';
 import {shoppingDays,shoppingChoice} from './shopping.js';
 import {playArrivalIntro} from './arrival.js';
@@ -153,22 +153,25 @@ function votingList(meal){
 }
 const summaryCourseNames={breakfast:'Desayunos',aperitivos:'Aperitivos',primero:'Primeros',segundo:'Segundos',postre:'Postres',maridajes:'Maridajes'};
 function dailyFoods(meals,expanded=false){
-  const groups=foodGroups(meals);
-  const max=groups[0]?.entries.length||1;
-  const opened=expanded?[...document.querySelectorAll('.food-group[open]')].map(el=>Number(el.dataset.index)):[];
+  const sections=foodSections(meals);
+  const max=Math.max(1,...sections.map(s=>s.groups[0].entries.length));
+  const opened=expanded?[...document.querySelectorAll('.food-group[open]')].map(el=>el.dataset.index):[];
   return `<details class="daily-popular" data-day="${day}"${expanded?' open':''}>
     <summary class="daily-popular-summary"><h2>Alimentos del día</h2></summary>
     <p class="daily-popular-hint">Platos por ingrediente principal · ${DAYS.find(d=>d.id===day).label}</p>
-    ${groups.map(({id,entries})=>{
+    ${sections.map(({key,groups})=>`<section class="food-section">
+      <h3>${key==='aperitivos'?'Aperitivos':typeNames[key]}</h3>
+      ${groups.map(({id,entries})=>{
+      const rowKey=key+'-'+id;
       const [label,color]=foods[id];
-      return `<details class="food-group" data-index="${id}" ${opened.includes(id)?'open':''}>
+      return `<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}>
         <summary><i aria-hidden="true" style="background-position:${id%6*20}% ${Math.floor(id/6)*20}%"></i>
         <span>${label}</span><span class="food-track" aria-hidden="true"><b style="width:${100*entries.length/max}%;background:${color}"></b></span><strong>${entries.length}</strong></summary>
-        <ul>${entries.map(({item,type})=>`<li>${esc(item.text)} <small>· ${typeNames[type]}</small>
+        <ul>${entries.map(({item,type,course})=>`<li>${esc(item.text)} ${key==='breakfast'?'':`<small>· ${key==='aperitivos'?typeNames[type]:COURSES[course]}</small>`}
           ${item.proposed?`<label>Ingrediente principal<select data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label>`:''}</li>`).join('')}</ul>
         </details>`;
-    }).join('')||'<p>Aún no hay platos con apoyos para este día.</p>'}
-    ${groups.length?'<p class="food-note">Pulsa una barra para ver los platos. Cada plato con apoyo cuenta una vez por turno y apartado.</p>':''}</details>`;
+    }).join('')}</section>`).join('')||'<p>Aún no hay platos con apoyos para este día.</p>'}
+    ${sections.length?'<p class="food-note">Pulsa una barra para ver los platos. Cada plato con apoyo cuenta una vez por turno y apartado.</p>':''}</details>`;
 }
 document.addEventListener('change',async event=>{
   const select=event.target;

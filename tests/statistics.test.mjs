@@ -101,11 +101,11 @@ test('Los 34 personajes clasifican por un único ingrediente principal',async()=
  }
 });
 test('La gráfica cuenta platos activos, sin duplicar votos, y recuerda correcciones compartidas',async()=>{
- const {foodGroups,foods}=await import('../worker/model.js');
+ const {foodSections,foods}=await import('../worker/model.js');
  const state=newGroup();
  edit(state,'f1',[item('a','Paella'),item('b','Arroz negro'),item('c','Especial de casa'),item('d','Pavo',true)]);
  edit(state,'f2',[item('e','PAELLA')]);
- const rows=()=>foodGroups([shared(state,'f2')]).map(g=>[foods[g.id][0],g.entries.length]);
+ const rows=()=>foodSections([shared(state,'f2')])[0].groups.map(g=>[foods[g.id][0],g.entries.length]);
  assert.deepEqual(rows(),[['Arroz',2],['Sin clasificar',1]]);
  const action={type:'classifyFood',name:'Especial de casa',index:13,previous:33};
  assert.throws(()=>applyAction(state,action,actor('f2')),e=>e.status===403);
@@ -113,4 +113,19 @@ test('La gráfica cuenta platos activos, sin duplicar votos, y recuerda correcci
  assert.deepEqual(rows(),[['Arroz',3]]);
  assert.throws(()=>applyAction(state,action,actor('f1')),e=>e.status===409);
  assert.equal(shared(state).families[0].items.aperitivos[0].votes,2);
+});
+
+test('Los aperitivos conservan su turno sin repetirse en comida y cena',async()=>{
+ const {foodSections}=await import('../worker/model.js');
+ const state=newGroup();
+ const day=()=>foodSections(statisticsSnapshot(state,actor('f1')).meals.filter(m=>m.day==='1'));
+ assert.deepEqual(day(),[]);
+ for(const type of ['breakfast','lunch','dinner']){
+   const items=type==='breakfast'?{breakfast:[item('a','Café')]}:{aperitivos:[item('a','Queso')],segundo:[item('b','Arroz')]};
+   applyAction(state,{type:'setMeal',mealId:'1-'+type,expectedVersion:0,fields:{},items},actor('f1'));
+ }
+ const sections=day();
+ assert.deepEqual(sections.map(s=>s.key),['breakfast','aperitivos','lunch','dinner']);
+ assert.deepEqual(sections.map(s=>s.groups.flatMap(g=>g.entries).length),[1,2,1,1]);
+ assert.deepEqual(sections[1].groups[0].entries.map(e=>e.type),['lunch','dinner']);
 });

@@ -198,15 +198,22 @@ export function foodIndex(name){
  foodRules.forEach((rule,i)=>{const pos=value.search(rule);if(pos>=0&&pos<best){best=pos;index=i;}});
  return index;
 }
-export function foodGroups(meals){
+function foodGroups(meals,section){
  const groups=new Map();
  for(const meal of meals)for(const course of coursesForMeal(meal)){
+   if((course==='aperitivos'?'aperitivos':meal.type)!==section)continue;
    for(const {item} of votingDishes(meal,course)){
      if(!item.votes)continue;
      const id=item.food??foodIndex(item.text);
      if(!groups.has(id))groups.set(id,{id,entries:[]});
-     groups.get(id).entries.push({item,type:meal.type});
+     groups.get(id).entries.push({item,type:meal.type,course});
    }
  }
  return [...groups.values()].sort((a,b)=>b.entries.length-a.entries.length||foods[a.id][0].localeCompare(foods[b.id][0],'es'));
+}
+
+export function foodSections(meals){
+ return ['breakfast','aperitivos','lunch','dinner']
+   .map(key=>({key,groups:foodGroups(meals,key)}))
+   .filter(section=>section.groups.length);
 }
