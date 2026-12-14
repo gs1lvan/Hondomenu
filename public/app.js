@@ -6,7 +6,7 @@ import {createMenuTutorial} from './tutorial.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const typeNames={breakfast:'Desayuno',lunch:'Comida',dinner:'Cena'},icons={breakfast:'<i class="kawaii-sticker sticker-cup"></i>',lunch:'<i class="kawaii-sticker sticker-sun"></i>',dinner:'<i class="kawaii-sticker sticker-moon"></i>'};
 const storage='hondomenu-login-v1',modal=$('#modal'),app=$('#app');
-let access=null,state=null,revision=-1,day='31',mealType='lunch',busy=false,online=true,toastTimer,profileVersion=0;
+let access=null,state=null,revision=-1,day='31',mealType='dinner',busy=false,online=true,toastTimer,profileVersion=0;
 const drafts=new Map();
 
 const splashMinimum=new Promise(resolve=>setTimeout(resolve,3000));
