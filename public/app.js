@@ -274,7 +274,7 @@ function dailyFoods(meals,expanded=false){
         <div><span>${esc(item.text)}</span>${context?` <small>· ${context}</small>`:''}
         <span class="food-track" aria-hidden="true"><b style="width:${100*item.votes/max}%;background:${color}"></b></span></div>
         ${dishVoteButton(item,familyId,mealId,course)}
-        ${item.proposed?`<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}><summary>Ingrediente · ${foods[id][0]}</summary><label>Ingrediente principal<select data-slot="${type}-${course}" data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label></details>`:''}
+        ${item.proposed?`<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}><summary>Ingrediente · ${foods[id][0]}</summary><label>Ingrediente principal<select data-slot="${type}-${course}" data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>({name,i})).sort((a,b)=>a.name.localeCompare(b.name,'es',{sensitivity:'base'})).map(({name,i})=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label></details>`:''}
         </article>`;
     }).join('')}</section>`;
     }).join('')||'<p>Aún no hay platos propuestos para este día.</p>'}</section>`;
