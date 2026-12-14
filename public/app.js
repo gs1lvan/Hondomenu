@@ -1,4 +1,4 @@
-import {DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish,foods,foodSections} from './model.js';
+import {DAYS,COURSES,coursesForMeal,itemsFromText,normalizedDish,foods,foodSections,votingDishes} from './model.js';
 import {API_BASE} from './config.js';
 import {shoppingDays,shoppingChoice} from './shopping.js';
 import {playArrivalIntro} from './arrival.js';
@@ -32,6 +32,8 @@ async function maybeShowTutorial(){
 let view='menu',statistics=null,statisticsRevision=-1,statisticsRenderedRevision=-1,dayTransition=null,shoppingRoom=null,shoppingError='';
 let shoppingChoices={},shoppingChecked=new Set();
 let menuHintsRequest=null;
+const proposalPanels=new Set();
+let menuProposalsError='';
 const navigation=$('#navigation');
 
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6500);}
@@ -143,13 +145,59 @@ function updateEmptyCourseHints(){
 }
 function loadMenuHints(){
   if(!access?.token||!state||view!=='menu')return Promise.resolve();
-  if(statistics&&statisticsRevision>=revision){updateEmptyCourseHints();return Promise.resolve();}
+  if(statistics&&statisticsRevision>=revision){updateEmptyCourseHints();updateCourseProposals();return Promise.resolve();}
   if(menuHintsRequest?.session===access&&menuHintsRequest.generation===statsGeneration)return menuHintsRequest.promise;
   const pending={session:access,generation:statsGeneration};menuHintsRequest=pending;
-  pending.promise=loadStatistics(false).then(()=>{if(view==='menu')updateEmptyCourseHints();}).catch(()=>{}).finally(()=>{if(menuHintsRequest===pending)menuHintsRequest=null;});
+  menuProposalsError='';
+  pending.promise=loadStatistics(false).then(()=>{if(view==='menu')updateEmptyCourseHints();}).catch(e=>{
+    if(pending.session!==access||pending.generation!==statsGeneration)return;
+    menuProposalsError='No se han podido cargar las propuestas.';
+    if(view==='menu')updateCourseProposals();
+  }).finally(()=>{if(menuHintsRequest===pending)menuHintsRequest=null;});
   return pending.promise;
 }
-function dishList(course,items,mealId){return `<div class="field dish-course" data-course="${course}"><span class="course-label" id="course-${course}">${COURSES[course]}</span><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row ${item.excluded?'excluded':''}" data-item="${item.id}"><button type="button" class="dish-toggle" data-do="toggle-dish" aria-pressed="${item.excluded}" aria-label="${item.excluded?'Recuperar':'Tachar'} plato: ${esc(item.text)}">${item.excluded?'✓':''}</button><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="${coursePlaceholder(course)}">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul><div class="dish-empty-slot">${emptyCourseHint(course,mealId,items)}</div><button type="button" class="add-dish" data-do="add-dish">${course==='maridajes'?'+ Añadir maridaje':'+ Añadir plato'}</button></div></div>`;}
+function otherCourseProposals(mealId,course){
+  const meal=statistics?.meals.find(meal=>meal.id===mealId);
+  return meal?votingDishes({...meal,families:meal.families.filter(family=>family.id!==state.family.id)},course):[];
+}
+function proposalHeading(course){return {breakfast:'Otras propuestas de desayuno',aperitivos:'Otras propuestas de aperitivos',primero:'Otras propuestas de primero',segundo:'Otras propuestas de segundo',postre:'Otras propuestas de postre',maridajes:'Otras propuestas de maridajes'}[course];}
+function courseProposalsContent(course,mealId){
+  if(!statistics||statisticsRevision<revision)return menuProposalsError
+    ?`<p role="alert">${menuProposalsError}</p>${button('Reintentar','retry-proposals','text-btn')}`
+    :'<p role="status">Cargando las propuestas…</p>';
+  const rows=otherCourseProposals(mealId,course);
+  return `${rows.length?rows.map(({item,familyId})=>`<div class="food-row proposal-row">${dishFoodIcon(item)}<span>${esc(item.text)}</span>${dishVoteButton(item,familyId,mealId,course)}</div>`).join(''):'<p>Todavía no hay propuestas de otras familias en este apartado.</p>'}
+    ${rows.length?'<p class="proposal-help">Pulsa el corazón para apoyar un plato.</p>':''}
+    <a class="proposal-all" href="#voting-dishes" data-do="statistics" data-meal="${mealId}" data-course="${course}">Ver todos los platos para votar →</a>`;
+}
+function courseProposals(course,mealId){
+  const opened=proposalPanels.has(`${mealId}:${course}`);
+  return `<section class="course-proposals" id="proposals-${mealId}-${course}" data-meal="${mealId}" data-course="${course}" aria-labelledby="proposals-title-${mealId}-${course}" ${opened?'':'hidden'}><h3 id="proposals-title-${mealId}-${course}">${proposalHeading(course)}</h3><div class="course-proposals-content">${opened?courseProposalsContent(course,mealId):''}</div></section>`;
+}
+function updateCourseProposals(focused=null){
+  focused??=document.activeElement?.closest?.('.course-proposals')&&document.activeElement.dataset?.do==='vote'?{...document.activeElement.dataset}:null;
+  for(const panel of document.querySelectorAll('.course-proposals')){
+    const {meal,course}=panel.dataset,opened=proposalPanels.has(`${meal}:${course}`);
+    panel.hidden=!opened;
+    const toggle=panel.closest('.dish-course').querySelector('[data-do="course-proposals"]');
+    toggle.setAttribute('aria-expanded',String(opened));
+    toggle.textContent=opened?'Ocultar propuestas':'Ver otras propuestas';
+    if(opened){
+      const content=panel.querySelector('.course-proposals-content'),html=courseProposalsContent(course,meal);
+      if(content.innerHTML!==html)content.innerHTML=html;
+    }
+  }
+  if(focused)[...document.querySelectorAll('.course-proposals [data-do="vote"]')].find(button=>button.dataset.meal===focused.meal&&button.dataset.course===focused.course&&button.dataset.name===focused.name)?.focus({preventScroll:true});
+}
+function toggleCourseProposals(target){
+  if(busy)return;
+  const section=target.closest('.dish-course'),mealId=target.closest('#meal-form')?.dataset.meal;
+  if(!section||!mealId)return;
+  const key=`${mealId}:${section.dataset.course}`;
+  if(proposalPanels.has(key))proposalPanels.delete(key);else proposalPanels.add(key);
+  updateCourseProposals();void loadMenuHints();
+}
+function dishList(course,items,mealId){return `<div class="field dish-course" data-course="${course}"><div class="course-heading"><span class="course-label" id="course-${course}">${COURSES[course]}</span><button type="button" class="course-proposals-toggle" data-do="course-proposals" aria-expanded="${proposalPanels.has(`${mealId}:${course}`)}" aria-controls="proposals-${mealId}-${course}">${proposalPanels.has(`${mealId}:${course}`)?'Ocultar propuestas':'Ver otras propuestas'}</button></div><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row ${item.excluded?'excluded':''}" data-item="${item.id}"><button type="button" class="dish-toggle" data-do="toggle-dish" aria-pressed="${item.excluded}" aria-label="${item.excluded?'Recuperar':'Tachar'} plato: ${esc(item.text)}">${item.excluded?'✓':''}</button><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="${coursePlaceholder(course)}">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul><div class="dish-empty-slot">${emptyCourseHint(course,mealId,items)}</div><button type="button" class="add-dish" data-do="add-dish">${course==='maridajes'?'+ Añadir maridaje':'+ Añadir plato'}</button></div>${courseProposals(course,mealId)}</div>`;}
 function mealForm(meal){
   const draft=drafts.get(meal.id),fields=draft?.fields??meal.fields,items=draft?.items??meal.items,courses=coursesForMeal(meal);
   const filled=courses.some(course=>(items?.[course]??[]).some(item=>item.text.trim()));
@@ -187,10 +235,23 @@ async function loadStatistics(renderChanges=true){
     return;
   }
   statsError='';
-  const changed=JSON.stringify(statistics)!==JSON.stringify(data.statistics)||!!shoppingError;shoppingError='';statistics=data.statistics;statisticsRevision=data.revision;online=true;
+  const changed=JSON.stringify(statistics)!==JSON.stringify(data.statistics)||!!shoppingError;shoppingError='';statistics=data.statistics;statisticsRevision=data.revision;online=true;menuProposalsError='';
+  if(view==='menu')updateCourseProposals();
   if((view==='statistics'||view==='shopping')&&renderChanges&&!navigation?.open&&(changed||statisticsRenderedRevision!==statisticsRevision||view==='statistics'&&!$('#voting-dishes')||view==='shopping'&&!$('#shopping-days')))render();else sync();
 }
 const supportIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
+function dishFoodIcon(item,id=item.food){
+  const iconClass=['Zumos','Champán','Sidra','Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?normalizedDish(foods[id][0]).replaceAll(' ','-')+'-icon':'';
+  const iconStyle=iconClass==='macedonia-icon'
+    ? "background:url('./escalivada-macedonia.webp') right center / 200% 100% no-repeat"
+    : `background-position:${id%6*20}% ${Math.floor(id/6)*20}%`;
+  return `<i class="${iconClass}" aria-hidden="true" style="${iconStyle}"></i>`;
+}
+function dishVoteButton(item,familyId,mealId,course){
+  const type=mealId.slice(mealId.indexOf('-')+1);
+  const label=item.proposed?'Tu menú ya apoya':item.voted?'Retirar mi apoyo a':'Apoyar';
+  return `<button type="button" class="vote-btn stats-vote ${item.voted?'voted':''}" ${item.proposed?'disabled':'data-do="vote"'} data-meal="${mealId}" data-name="${esc(item.text)}" data-family="${familyId}" data-course="${course}" data-item="${item.id}" aria-pressed="${item.voted}" aria-label="${label} ${esc(item.text)} · ${typeNames[type]} · ${item.votes} ${item.votes===1?'apoyo':'apoyos'}">${supportIcon}<span aria-hidden="true">${item.votes}</span></button>`;
+}
 const summaryCourseNames={breakfast:'Desayunos',aperitivos:'Aperitivos',primero:'Primeros',segundo:'Segundos',postre:'Postres',maridajes:'Maridajes'};
 function dailyFoods(meals,expanded=false){
   const sections=foodSections(meals);
@@ -205,19 +266,14 @@ function dailyFoods(meals,expanded=false){
       <h3>${key==='aperitivos'?'Aperitivos':typeNames[key]}</h3>
       ${rows.map(({id,item,familyId,mealId,type,course,drink,dessert},index)=>{
       const rowKey=esc([mealId,course,familyId,item.id].join(':'));
-      const iconClass=['Zumos','Champán','Sidra','Nachos','Escalivada','Macedonia','Mango','Snacks','Granada','Perritos calientes','Gofres'].includes(foods[id][0])?normalizedDish(foods[id][0]).replaceAll(' ','-')+'-icon':'';
-      const iconStyle=iconClass==='macedonia-icon'
-        ? "background:url('./escalivada-macedonia.webp') right center / 200% 100% no-repeat"
-        : `background-position:${id%6*20}% ${Math.floor(id/6)*20}%`;
       const [,color]=foods[id];
       const title=dessert&&!rows[index-1]?.dessert?'Postres':drink&&!rows[index-1]?.drink?'Bebidas':'';
       const context=key==='aperitivos'?typeNames[type]:course==='primero'||course==='segundo'?COURSES[course]:'';
-      const label=item.proposed?'Tu menú ya apoya':item.voted?'Retirar mi apoyo a':'Apoyar';
       return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<article class="food-row" data-meal="${mealId}" data-course="${course}" tabindex="-1">
-        <i class="${iconClass}" aria-hidden="true" style="${iconStyle}"></i>
+        ${dishFoodIcon(item,id)}
         <div><span>${esc(item.text)}</span>${context?` <small>· ${context}</small>`:''}
         <span class="food-track" aria-hidden="true"><b style="width:${100*item.votes/max}%;background:${color}"></b></span></div>
-        <button type="button" class="vote-btn stats-vote ${item.voted?'voted':''}" ${item.proposed?'disabled':'data-do="vote"'} data-meal="${mealId}" data-name="${esc(item.text)}" data-family="${familyId}" data-course="${course}" data-item="${item.id}" aria-pressed="${item.voted}" aria-label="${label} ${esc(item.text)} · ${typeNames[type]} · ${item.votes} ${item.votes===1?'apoyo':'apoyos'}">${supportIcon}<span aria-hidden="true">${item.votes}</span></button>
+        ${dishVoteButton(item,familyId,mealId,course)}
         ${item.proposed?`<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}><summary>Ingrediente · ${foods[id][0]}</summary><label>Ingrediente principal<select data-slot="${type}-${course}" data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label></details>`:''}
         </article>`;
     }).join('')}</section>`;
@@ -298,7 +354,7 @@ function editDish(target,operation){
 function showModal(title,content){$('#modal-content').innerHTML=`<div class="modal-head"><h2 id="modal-title">${esc(title)}</h2>${button('×','close','icon-btn','aria-label="Cerrar"')}</div><div class="modal-body">${content}</div>`;if(!modal.open)modal.showModal();}
 function closeModal(){modal.close();}
 function profile(){profileVersion=state.family.version;const f=state.family;showModal('Nuestra familia',`<form id="profile-form"><label class="field"><span>Nombre de la familia</span><input name="name" readonly maxlength="50" value="${esc(f.name)}"></label><div class="field-row"><label class="field"><span>Adultos</span><input type="number" min="0" max="50" name="adults" required value="${f.adults}"></label><label class="field"><span>Niños</span><input type="number" min="0" max="50" name="children" required value="${f.children}"></label></div><label class="field"><span>Alergias, intolerancias o preferencias</span><textarea name="notes" maxlength="1000" rows="3">${esc(f.notes)}</textarea></label>${errorNode}<div class="modal-actions"><button class="btn" type="submit">Guardar familia</button></div></form><div class="family-session">${button('Cerrar sesión','logout','text-btn')}</div>`);}
-function forgetSession(){statsGeneration++;navigation?.close();shoppingRoom=null;shoppingChoices={};shoppingChecked=new Set();shoppingError='';tutorial.close({remember:false});access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;statisticsRenderedRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
+function forgetSession(){statsGeneration++;proposalPanels.clear();menuProposalsError='';navigation?.close();shoppingRoom=null;shoppingChoices={};shoppingChecked=new Set();shoppingError='';tutorial.close({remember:false});access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;statisticsRenderedRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
 async function logout(){if(busy)return;busy=true;try{await request('/api/logout',{});}catch{}finally{busy=false;forgetSession();history.replaceState(null,'',location.pathname+location.search);closeModal();render();toast('Sesión cerrada');}}
 document.addEventListener('input',event=>{
   const form=event.target.closest('#meal-form');if(!form)return;capture(form);
@@ -321,12 +377,14 @@ document.addEventListener('click',async event=>{
   if(d.do==='shopping'){if(busy)return;view='shopping';shoppingError='';render();window.scrollTo(0,0);try{await loadStatistics();}catch(e){if(e.status===401){forgetSession();render();}else{shoppingError=e.message;online=false;renderShopping();}}return;}
   if(d.do==='statistics'){event.preventDefault();if(!busy)return openVoting(d);return;}
   if(d.do==='menu'){view='menu';render();window.scrollTo(0,0);return;}
+  if(d.do==='course-proposals')return toggleCourseProposals(target);
+  if(d.do==='retry-proposals'){if(busy)return;menuProposalsError='';updateCourseProposals();return loadMenuHints();}
   if(d.do==='add-dish')return editDish(target,'add');
   if(d.do==='toggle-dish')return editDish(target,'toggle');
   if(d.do==='delete-dish')return editDish(target,'delete');
   if(d.do==='vote'){
     if(busy)return;busy=true;target.disabled=true;
-    try{const result=await request(`/api/groups/${access.roomId}/actions`,{action:{type:'voteDish',name:d.name,mealId:d.meal,targetFamilyId:d.family,course:d.course,itemId:d.item,voted:target.getAttribute('aria-pressed')!=='true'}});accept(result);if(result.revision>=statisticsRevision){statistics=result.statistics;statisticsRevision=result.revision;}render();}
+    try{const result=await request(`/api/groups/${access.roomId}/actions`,{action:{type:'voteDish',name:d.name,mealId:d.meal,targetFamilyId:d.family,course:d.course,itemId:d.item,voted:target.getAttribute('aria-pressed')!=='true'}});accept(result);if(result.revision>=statisticsRevision){statistics=result.statistics;statisticsRevision=result.revision;}if(view==='menu'){updateEmptyCourseHints();updateCourseProposals(target.closest('.course-proposals')?d:null);sync();}else render();}
     catch(e){toast(e.message);if(e.status===409)try{await loadStatistics();}catch{}}finally{busy=false;target.disabled=false;}return;
   }
   if(d.do==='day')return selectDay(d.day);

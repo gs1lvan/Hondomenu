@@ -255,7 +255,7 @@ test('Vino, champán y sidra tienen barras propias y la gráfica respeta los nom
  const groups=model.foodSections(meals)[0].groups;
  assert.deepEqual(groups.filter(g=>g.drink).map(g=>model.foods[g.id][0]).sort(),['Champán','Sidra','Vino']);
  const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
- const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dailyFoods('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida'},meals,esc:v=>v});
+ const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dishFoodIcon('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida'},meals,esc:v=>v});
  for(const name of ['Consomé','Sopita','Vino tinto','Champán','Sidra natural','Cava'])assert.ok(html.includes('<span>'+name+'</span>'),name);
  assert.ok(html.includes('champan-icon')&&html.includes('sidra-icon'));
 });
@@ -279,7 +279,7 @@ test('Postres separa los dulces y frutas del resto de cada turno antes de Bebida
  }
  const meals=statisticsSnapshot(s,actor('f1')).meals.filter(m=>m.day==='31');
  const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
- const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dailyFoods('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida',dinner:'Cena'},meals,esc:v=>v});
+ const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dishFoodIcon('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida',dinner:'Cena'},meals,esc:v=>v});
  assert.equal((html.match(/class="vote-btn stats-vote/g)||[]).length,12);
  assert.ok(html.includes('data-meal="31-lunch"')&&html.includes('data-meal="31-dinner"'));
  const sections=html.split('<section class="food-section">').slice(1);
@@ -330,7 +330,7 @@ test('Los corazones de aperitivos iguales distinguen comida y cena y conservan l
  }
  const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
  const render=()=>(statisticsSnapshot(s,actor('f2')).meals.filter(m=>m.day==='31'));
- const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dailyFoods('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida',dinner:'Cena'},meals:render(),esc:v=>v});
+ const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dishFoodIcon('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida',dinner:'Cena'},meals:render(),esc:v=>v});
  const buttons=[...html.matchAll(/data-do="vote" data-meal="([^"]+)" data-name="Nachos" data-family="([^"]+)" data-course="([^"]+)" data-item="([^"]+)"/g)];
  assert.equal(buttons.length,2);
  assert.ok(!html.includes('data-food='));
