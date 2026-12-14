@@ -61,6 +61,8 @@ La configuración privada identifica el grupo ya existente y sus cuatro familias
 
 ## Desarrollo y publicación
 
+La interfaz utiliza ahora una paleta crema, menta y melocotón, tipografía Nunito servida desde el propio sitio y cuatro cabeceras kawaii distintas. Los apartados y pestañas incorporan ilustraciones pintadas de alimentos, sol, luna y taza. Los botones, ayudas, estados vacíos y desplegables conservan sus acciones con un estilo más redondeado. Las imágenes se sirven en WebP; la licencia de Nunito se incluye en `public/fonts/OFL-Nunito.txt`.
+
 Node.js 24, sin dependencias de paquetes.
 
 ```sh
