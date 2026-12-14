@@ -31,6 +31,8 @@ La escena ocupa toda la pantalla, sin eslóganes ni botón «Saltar». «Entrar 
 
 Comidas y cenas: aperitivos, primero, segundo, postre y maridajes. Maridajes empieza vacío y permite añadir las bebidas para acompañar el menú; no aparece en los desayunos. Desayunos: una lista de platos. Cada apartado tiene una lista editable: un plato por fila, añadir con el botón o con Intro, tachar para descartarlo (queda visible en gris), recuperar y borrar con ×. Los apartados vacíos muestran una indicación para añadir los platos preferidos; pulsarla abre una fila editable. Los campos vaciados expresamente permanecen vacíos al volver a entrar. Cada familia puede cambiar sus platos y guardar su versión. Las elecciones anteriores y los campos vaciados expresamente se conservan.
 
+Si un apartado del menú está vacío y otra familia ha guardado platos activos para ese mismo día, turno y apartado, aparece «Añade los platos que más te gustan. Si no se te ocurre nada, que sepas que alguien ya ha pensado en algo. Puedes verlo en ver platos para votar». El enlace abre los platos del día y sitúa el foco en el apartado correspondiente. Se aplica también a desayunos y maridajes. Las sugerencias iniciales y los platos tachados no activan el aviso. La consulta se actualiza sin interrumpir la edición ni perder los cambios sin guardar.
+
 ## Tutorial de uso
 
 Al entrar en una familia se ofrece una guía después de la animación de llegada. Explica las fechas, los turnos, cómo añadir, tachar y borrar platos, guardar el menú y apoyar platos en Ver platos para votar. Los ejemplos interactivos pertenecen solo a la guía: no crean borradores ni modifican los menús reales, ni envían votos al servidor.

@@ -31,6 +31,7 @@ async function maybeShowTutorial(){
 }
 let view='menu',statistics=null,statisticsRevision=-1,statisticsRenderedRevision=-1,dayTransition=null,shoppingRoom=null,shoppingError='';
 let shoppingChoices={},shoppingChecked=new Set();
+let menuHintsRequest=null;
 const navigation=$('#navigation');
 
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6500);}
@@ -41,7 +42,7 @@ async function request(path,body,token=access?.token,signal){
   if(!response.ok){const e=new Error(data.error||'No se pudo completar la operación.');e.status=response.status;e.mealId=data.mealId;throw e;}return data;
 }
 function accept(data){if(data.revision>=revision){if(data.revision>statisticsRevision){statistics=null;statisticsRenderedRevision=-1;}state=data.state;revision=data.revision;access.admin=!!data.admin;access.familyId=data.familyId;}online=true;}
-async function refresh(renderChanges=true){if(!access?.token||!state||busy||document.hidden||tutorial.isOpen())return;if(view==='statistics'||view==='shopping'){try{await loadStatistics(renderChanges);}catch{online=false;sync();}return;}try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!navigation?.open&&!tutorial.isOpen()&&!document.activeElement?.closest('form'))render();else sync();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
+async function refresh(renderChanges=true){if(!access?.token||!state||busy||document.hidden||tutorial.isOpen())return;if(view==='statistics'||view==='shopping'){try{await loadStatistics(renderChanges);}catch{online=false;sync();}return;}try{const data=await request(`/api/groups/${access.roomId}`);const changed=JSON.stringify(data.state)!==JSON.stringify(state);accept(data);if(changed&&renderChanges&&!modal.open&&!navigation?.open&&!tutorial.isOpen()&&!document.activeElement?.closest('form'))render();else sync();void loadMenuHints();}catch(e){if(e.status===401){forgetSession();render();toast('Vuelve a entrar con tu palabra de acceso.');}else{online=false;sync();}}}
 const button=(label,action,classes='btn',attrs='')=>`<button type="button" class="${classes}" data-do="${action}" ${attrs}>${label}</button>`;
 const errorNode='<p id="form-error" class="form-error" role="alert"></p>';
 function headerDescription(){return {'31':'Cena de Nochevieja junto al ventanal, con uvas y la sierra de Madrid al atardecer','1':'Mesa familiar en el porche de una casa rural con vistas a la sierra de Madrid','2':'Cazuela y pan junto a un ventanal con vistas a la sierra de Madrid','3':'Desayuno de café y tostadas al amanecer con vistas a la sierra de Madrid'}[day];}
@@ -123,22 +124,49 @@ function render(){
   const currentDay=DAYS.find(d=>d.id===day);
   if(!currentDay.meals.some(([type,name])=>type===mealType&&name))mealType=currentDay.meals.find(([,name])=>name)[0];
   app.innerHTML=`${illustratedHeader()}<div class="family-strip"><h1>¿Qué queremos comer?</h1></div><nav class="meal-tabs" aria-label="Desayuno, comida o cena">${currentDay.meals.map(([type,name])=>`<button class="meal-tab ${mealType===type?'active':''}" data-do="meal" data-type="${type}" aria-pressed="${mealType===type}" ${name?'':'disabled aria-disabled="true"'}><span aria-hidden="true">${icons[type]}</span>${typeNames[type]}</button>`).join('')}</nav>${mealForm(state.meals.find(m=>m.id===`${day}-${mealType}`))}${statusFooter()}`;
-  sync();fitDishInputs();
+  sync();fitDishInputs();void loadMenuHints();
 }
 function coursePlaceholder(course){return course==='breakfast'?'Añade aquí lo que te gusta desayunar':course==='maridajes'?'Añade aquí las bebidas para acompañar el menú':'Añade aquí los platos que más te gustan';}
-function dishList(course,items){return `<div class="field dish-course" data-course="${course}"><span class="course-label" id="course-${course}">${COURSES[course]}</span><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row ${item.excluded?'excluded':''}" data-item="${item.id}"><button type="button" class="dish-toggle" data-do="toggle-dish" aria-pressed="${item.excluded}" aria-label="${item.excluded?'Recuperar':'Tachar'} plato: ${esc(item.text)}">${item.excluded?'✓':''}</button><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="${coursePlaceholder(course)}">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul>${items.length?'':`<button type="button" class="dish-empty" data-do="add-dish">${coursePlaceholder(course)}</button>`}<button type="button" class="add-dish" data-do="add-dish">${course==='maridajes'?'+ Añadir maridaje':'+ Añadir plato'}</button></div></div>`;}
+function emptyCourseHint(course,mealId,items){
+  if(items.some(item=>item.text.trim()))return '';
+  const shared=statisticsRevision>=revision&&statistics?.meals.find(meal=>meal.id===mealId)?.families.some(family=>family.id!==state.family.id&&(family.items[course]??[]).some(item=>!item.excluded&&item.text.trim()));
+  if(shared)return `<div class="dish-empty dish-inspiration"><button type="button" class="dish-empty-add" data-do="add-dish">Añade los platos que más te gustan.</button><p>Si no se te ocurre nada, que sepas que alguien ya ha pensado en algo. Puedes verlo en <a href="#voting-dishes" data-do="statistics" data-meal="${mealId}" data-course="${course}">ver platos para votar</a>.</p></div>`;
+  return items.length?'':`<button type="button" class="dish-empty" data-do="add-dish">${coursePlaceholder(course)}</button>`;
+}
+function updateEmptyCourseHints(){
+  const form=$('#meal-form');if(!form)return;
+  for(const section of form.querySelectorAll('.dish-course')){
+    const items=[...section.querySelectorAll('.dish-text')].map(input=>({text:input.value}));
+    const slot=section.querySelector('.dish-empty-slot'),html=emptyCourseHint(section.dataset.course,form.dataset.meal,items);
+    if(slot.innerHTML!==html)slot.innerHTML=html;
+  }
+}
+function loadMenuHints(){
+  if(!access?.token||!state||view!=='menu')return Promise.resolve();
+  if(statistics&&statisticsRevision>=revision){updateEmptyCourseHints();return Promise.resolve();}
+  if(menuHintsRequest?.session===access&&menuHintsRequest.generation===statsGeneration)return menuHintsRequest.promise;
+  const pending={session:access,generation:statsGeneration};menuHintsRequest=pending;
+  pending.promise=loadStatistics(false).then(()=>{if(view==='menu')updateEmptyCourseHints();}).catch(()=>{}).finally(()=>{if(menuHintsRequest===pending)menuHintsRequest=null;});
+  return pending.promise;
+}
+function dishList(course,items,mealId){return `<div class="field dish-course" data-course="${course}"><span class="course-label" id="course-${course}">${COURSES[course]}</span><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row ${item.excluded?'excluded':''}" data-item="${item.id}"><button type="button" class="dish-toggle" data-do="toggle-dish" aria-pressed="${item.excluded}" aria-label="${item.excluded?'Recuperar':'Tachar'} plato: ${esc(item.text)}">${item.excluded?'✓':''}</button><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="${coursePlaceholder(course)}">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul><div class="dish-empty-slot">${emptyCourseHint(course,mealId,items)}</div><button type="button" class="add-dish" data-do="add-dish">${course==='maridajes'?'+ Añadir maridaje':'+ Añadir plato'}</button></div></div>`;}
 function mealForm(meal){
   const draft=drafts.get(meal.id),fields=draft?.fields??meal.fields,items=draft?.items??meal.items,courses=coursesForMeal(meal);
   const filled=courses.some(course=>(items?.[course]??[]).some(item=>item.text.trim()));
-  return `<section class="menu-card"><div class="menu-heading"><div><p class="date-label">${DAYS.find(d=>d.id===meal.day).label}</p><h2>${esc(meal.name)}</h2></div><span class="save-state ${draft?.dirty?'unsaved':''}" id="save-state">${draft?.dirty?'Sin guardar':meal.version===0?'':filled?'Guardado':''}</span></div><form id="meal-form" data-meal="${meal.id}"><div class="course-grid ${meal.type==='breakfast'?'breakfast-grid':''}">${courses.map(course=>dishList(course,items?.[course]??itemsFromText(fields[course]??'',course))).join('')}</div><p class="list-hint">${filled?'Tacha un plato para descartarlo o pulsa × para borrarlo.':'Pulsa en un apartado para añadir tus platos y después pulsa Guardar todo.'}</p><label class="field notes-field"><span>Algún detalle más <small>Opcional</small></span><textarea name="notes" maxlength="2000" rows="2" placeholder="Alternativas, ingredientes que preferís evitar…">${esc(fields.notes)}</textarea></label><div class="save-row"><p id="meal-message" role="status">${[...drafts.values()].some(d=>d.dirty)?'Hay cambios sin guardar. Guarda de una vez los menús de todos los días.':'Guardar todo guarda los menús de todos los días de vuestra familia.'}</p><button class="btn" type="submit">Guardar todo</button></div><p id="form-error" class="form-error" role="alert"></p></form></section>`;
+  return `<section class="menu-card"><div class="menu-heading"><div><p class="date-label">${DAYS.find(d=>d.id===meal.day).label}</p><h2>${esc(meal.name)}</h2></div><span class="save-state ${draft?.dirty?'unsaved':''}" id="save-state">${draft?.dirty?'Sin guardar':meal.version===0?'':filled?'Guardado':''}</span></div><form id="meal-form" data-meal="${meal.id}"><div class="course-grid ${meal.type==='breakfast'?'breakfast-grid':''}">${courses.map(course=>dishList(course,items?.[course]??itemsFromText(fields[course]??'',course),meal.id)).join('')}</div><p class="list-hint">${filled?'Tacha un plato para descartarlo o pulsa × para borrarlo.':'Pulsa en un apartado para añadir tus platos y después pulsa Guardar todo.'}</p><label class="field notes-field"><span>Algún detalle más <small>Opcional</small></span><textarea name="notes" maxlength="2000" rows="2" placeholder="Alternativas, ingredientes que preferís evitar…">${esc(fields.notes)}</textarea></label><div class="save-row"><p id="meal-message" role="status">${[...drafts.values()].some(d=>d.dirty)?'Hay cambios sin guardar. Guarda de una vez los menús de todos los días.':'Guardar todo guarda los menús de todos los días de vuestra familia.'}</p><button class="btn" type="submit">Guardar todo</button></div><p id="form-error" class="form-error" role="alert"></p></form></section>`;
 }
 function fitDishInputs(){document.querySelectorAll('.dish-text').forEach(input=>{input.style.height='auto';input.style.height=`${input.scrollHeight}px`;});}
 let statsGeneration=0,statsError='';
-async function openVoting(){
+async function openVoting(destination){
   const generation=++statsGeneration;
   view='statistics';statistics=null;statisticsRenderedRevision=-1;statsError='';
   render();window.scrollTo(0,0);
-  try{await loadStatistics();}
+  try{
+    await loadStatistics();
+    if(generation!==statsGeneration||view!=='statistics')return;
+    const row=destination?.meal&&destination?.course?[...app.querySelectorAll('.food-row')].find(row=>row.dataset.meal===destination.meal&&row.dataset.course===destination.course):null;
+    if(row){row.focus({preventScroll:true});row.scrollIntoView({block:'center'});}
+  }
   catch(e){
     if(generation!==statsGeneration||view!=='statistics'||statistics)return;
     if(e.status===401){forgetSession();render();toast(e.message);return;}
@@ -185,7 +213,7 @@ function dailyFoods(meals,expanded=false){
       const title=dessert&&!rows[index-1]?.dessert?'Postres':drink&&!rows[index-1]?.drink?'Bebidas':'';
       const context=key==='aperitivos'?typeNames[type]:course==='primero'||course==='segundo'?COURSES[course]:'';
       const label=item.proposed?'Tu menú ya apoya':item.voted?'Retirar mi apoyo a':'Apoyar';
-      return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<article class="food-row">
+      return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<article class="food-row" data-meal="${mealId}" data-course="${course}" tabindex="-1">
         <i class="${iconClass}" aria-hidden="true" style="${iconStyle}"></i>
         <div><span>${esc(item.text)}</span>${context?` <small>· ${context}</small>`:''}
         <span class="food-track" aria-hidden="true"><b style="width:${100*item.votes/max}%;background:${color}"></b></span></div>
@@ -254,6 +282,7 @@ function capture(form){
     fields[course]=items[course].map(item=>item.text).join('\n');
   }
   drafts.set(meal.id,{fields,items,baseVersion:previous?.baseVersion??meal.version,dirty:true});
+  updateEmptyCourseHints();
   const status=$('#save-state');if(status){status.textContent='Sin guardar';status.classList.add('unsaved');}const message=$('#meal-message');if(message)message.textContent='Hay cambios sin guardar. Guarda de una vez los menús de todos los días.';
 }
 function editDish(target,operation){
@@ -290,7 +319,7 @@ document.addEventListener('click',async event=>{
   if(d.do==='arrival'){arrivalFinished=playArrivalIntro({replay:true});return arrivalFinished;}
   if(d.do==='tutorial'){if(busy)return;if(view!=='menu'){view='menu';render();}return tutorial.start();}
   if(d.do==='shopping'){if(busy)return;view='shopping';shoppingError='';render();window.scrollTo(0,0);try{await loadStatistics();}catch(e){if(e.status===401){forgetSession();render();}else{shoppingError=e.message;online=false;renderShopping();}}return;}
-  if(d.do==='statistics'){if(!busy)return openVoting();return;}
+  if(d.do==='statistics'){event.preventDefault();if(!busy)return openVoting(d);return;}
   if(d.do==='menu'){view='menu';render();window.scrollTo(0,0);return;}
   if(d.do==='add-dish')return editDish(target,'add');
   if(d.do==='toggle-dish')return editDish(target,'toggle');
