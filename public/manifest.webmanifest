@@ -11,19 +11,19 @@
   "background_color": "#fff8ec",
   "icons": [
     {
-      "src": "./icon-casa-v1-192.png",
+      "src": "./icon-kawaii-v2-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-casa-v1-512.png",
+      "src": "./icon-kawaii-v2-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-casa-v1-maskable-512.png",
+      "src": "./icon-kawaii-v2-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

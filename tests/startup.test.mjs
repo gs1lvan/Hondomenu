@@ -25,3 +25,18 @@ test('Una sesión sin respuesta ofrece reintento y conserva el acceso',async()=>
  const html=await boot((url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error()))));
  assert.match(html,/Reintentar/);
 });
+
+test('Los iconos de instalación y las rutas antiguas comparten la casita kawaii',async()=>{
+ const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+ const manifest=JSON.parse(await readFile(new URL('../public/manifest.webmanifest',import.meta.url),'utf8'));
+ assert.doesNotMatch(html,/icon-casa-v1-/);
+ assert.ok(manifest.icons.every(icon=>icon.src.startsWith('./icon-kawaii-v2-')));
+ for(const [suffix,size] of [['48',48],['180',180],['192',192],['512',512],['maskable-512',512]]){
+   const current=await readFile(new URL(`../public/icon-kawaii-v2-${suffix}.png`,import.meta.url));
+   const legacy=await readFile(new URL(`../public/icon-casa-v1-${suffix}.png`,import.meta.url));
+   assert.equal(current.readUInt32BE(16),size);assert.equal(current.readUInt32BE(20),size);
+   assert.deepEqual(legacy,current,'Una pantalla antigua tampoco debe mostrar la ilustración anterior.');
+ }
+ assert.equal(manifest.id,'./');
+ assert.equal(manifest.background_color,'#fff8ec');
+});
