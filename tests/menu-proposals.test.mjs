@@ -122,3 +122,25 @@ test('Un plato que también figura en el menú guardado conserva su apoyo autom�
   assert.equal(rows.length,1);assert.equal(rows[0].item.votes,2);assert.equal(rows[0].item.proposed,true);
   assert.match(h.run("courseProposalsContent('aperitivos','31-lunch')"),/disabled[^>]+aria-label="Tu menú ya apoya/);
 });
+
+test('El menú sin tachado conserva los platos activos y no reactiva los que ya estaban descartados',()=>{
+  const h=setup();
+  h.save('f1','31-lunch',{postre:[item('active','Flan'),item('old','Macedonia',true)]});
+  const before=JSON.stringify(h.group);
+  const html=h.run("mealForm(state.meals.find(meal=>meal.id==='31-lunch'))");
+  assert.match(html,/Flan/);assert.match(html,/Borrar plato: Flan/);
+  assert.doesNotMatch(html,/Macedonia|dish-toggle|toggle-dish|Tacha|class="dish-row excluded"/);
+  assert.equal(JSON.stringify(h.group),before,'Mostrar el menú no modifica los platos guardados.');
+  const form={dataset:{meal:'31-lunch'},elements:{namedItem:()=>({value:'Nota conservada'})},querySelectorAll:()=>[
+    {dataset:{course:'postre'},querySelectorAll:()=>[{dataset:{item:'active'},querySelector:selector=>{
+      assert.equal(selector,'.dish-text');return {value:'Flan casero'};
+    }}]}
+  ]};
+  h.context.form=form;h.run('capture(form)');
+  const draft=h.run("drafts.get('31-lunch')");
+  assert.equal(draft.items.postre.length,1);assert.equal(draft.items.postre[0].excluded,false);
+  model.applyAction(h.group,{type:'setMeal',mealId:'31-lunch',expectedVersion:draft.baseVersion,fields:draft.fields,items:JSON.parse(JSON.stringify(draft.items))},{familyId:'f1'});
+  assert.deepEqual(h.group.preferences.f1['31-lunch'].items.postre,[item('active','Flan casero')]);
+  assert.equal(h.group.preferences.f1['31-lunch'].fields.notes,'Nota conservada');
+  assert.doesNotMatch(JSON.stringify(model.statisticsSnapshot(h.group,{familyId:'f1'})),/Macedonia/);
+});
