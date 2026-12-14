@@ -33,6 +33,8 @@ Comidas y cenas: aperitivos, primero, segundo, postre y maridajes. Maridajes emp
 
 Si un apartado del menú está vacío y otra familia ha guardado platos activos para ese mismo día, turno y apartado, aparece «Añade los platos que más te gustan. Si no se te ocurre nada, que sepas que alguien ya ha pensado en algo. Puedes verlo en ver platos para votar». El enlace abre los platos del día y sitúa el foco en el apartado correspondiente. Se aplica también a desayunos y maridajes. Las sugerencias iniciales y los platos tachados no activan el aviso. La consulta se actualiza sin interrumpir la edición ni perder los cambios sin guardar.
 
+«Ver otras propuestas», junto al título de cada apartado, despliega las ideas de las demás familias para ese mismo día, turno y apartado, aunque el menú propio ya tenga platos. Aparecen sin nombres de familias, sin duplicados y de mayor a menor número de apoyos, con sus iconos y corazones para votar o retirar el voto sin salir del menú. Si un plato también está en el menú guardado propio, conserva su apoyo automático. «Ocultar propuestas» pliega la lista y «Ver todos los platos para votar» abre la vista general del día. Los borradores, las notas y el apartado abierto se conservan al votar; la carga de propuestas permite reintentar si falla.
+
 ## Tutorial de uso
 
 Al entrar en una familia se ofrece una guía después de la animación de llegada. Explica las fechas, los turnos, cómo añadir, tachar y borrar platos, guardar el menú y apoyar platos en Ver platos para votar. Los ejemplos interactivos pertenecen solo a la guía: no crean borradores ni modifican los menús reales, ni envían votos al servidor.
