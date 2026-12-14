@@ -23,14 +23,12 @@ test('La guía sigue disponible si el navegador bloquea el almacenamiento',()=>{
   assert.equal(rememberTutorial(blocked,family,true),false);
 });
 
-test('La práctica permite añadir, descartar, recuperar, borrar, guardar y retirar un voto',()=>{
+test('La práctica permite añadir, borrar, guardar y retirar un voto',()=>{
   const initial=newTutorialPractice(),original=structuredClone(initial);
   let practice=editTutorialPractice(initial,{type:'add',text:' Croquetas '});
   assert.equal(practice.items[1].text,'Croquetas');
   assert.deepEqual(initial,original,'La práctica no debe modificar un estado compartido.');
   const id=practice.items[1].id;
-  practice=editTutorialPractice(practice,{type:'toggle',id});assert.equal(practice.items[1].excluded,true);
-  practice=editTutorialPractice(practice,{type:'toggle',id});assert.equal(practice.items[1].excluded,false);
   practice=editTutorialPractice(practice,{type:'save'});assert.equal(practice.saved,true);
   practice=editTutorialPractice(practice,{type:'delete',id});assert.equal(practice.items.length,1);assert.equal(practice.saved,false);
   practice=editTutorialPractice(practice,{type:'vote'});assert.equal(practice.voted,true);

@@ -32,7 +32,7 @@ async function setup(){
   runInContext(source,context);
   runInContext('access={roomId:owner.roomId,token:owner.token};accept(owner);render=()=>{};toast=message=>messages.push(message);',context);
   function edit(mealId,{notes=`Nota ${mealId}`,clear=false}={}){
-    const meal=owner.state.meals.find(m=>m.id===mealId),submit={disabled:false},sections=coursesForMeal(meal).map(course=>({dataset:{course},querySelectorAll:()=>clear?[]:[{dataset:{item:`test-${course}`},querySelector:selector=>selector==='.dish-text'?{value:`Plato ${mealId} ${course}`}:{getAttribute:()=>course==='aperitivos'?'true':'false'}}]}));
+    const meal=owner.state.meals.find(m=>m.id===mealId),submit={disabled:false},sections=coursesForMeal(meal).map(course=>({dataset:{course},querySelectorAll:()=>clear?[]:[{dataset:{item:`test-${course}`},querySelector:selector=>{assert.equal(selector,'.dish-text');return {value:`Plato ${mealId} ${course}`};}}]}));
     const form={id:'meal-form',dataset:{meal:mealId},elements:{namedItem:()=>({value:notes})},querySelectorAll:()=>sections,querySelector:()=>submit};
     handlers.get('input')({target:{closest:()=>form,matches:()=>false}});
     return form;
@@ -45,7 +45,7 @@ async function setup(){
     warned:()=>{let warned=false;handlers.get('beforeunload')({preventDefault(){warned=true;}});return warned;}};
 }
 
-test('Una pulsación guarda los nueve menús y sus notas, incluidos apartados vaciados y platos tachados',async()=>{
+test('Una pulsación guarda los nueve menús y sus notas, incluidos apartados vaciados',async()=>{
   const h=await setup();try{
     let form;for(const day of DAYS)for(const [type,name] of day.meals)if(name)form=h.edit(`${day.id}-${type}`,{clear:day.id==='3'});
     assert.equal(h.warned(),true);
@@ -55,7 +55,7 @@ test('Una pulsación guarda los nueve menús y sus notas, incluidos apartados va
       assert.equal(meal.fields.notes,`Nota ${meal.id}`);
       if(meal.day==='3')assert.deepEqual(meal.items.breakfast,[]);
       else for(const course of coursesForMeal(meal))assert.equal(meal.items[course][0].text,`Plato ${meal.id} ${course}`);
-      if(meal.type!=='breakfast')assert.equal(meal.items.aperitivos[0].excluded,true);
+      if(meal.type!=='breakfast')assert.equal(meal.items.aperitivos[0].excluded,false);
     }
     assert.equal(h.pending().length,0);assert.equal(h.warned(),false);
     assert.equal(h.messages.at(-1),'Todos vuestros menús están guardados');
