@@ -32,7 +32,7 @@ async function maybeShowTutorial(){
 let view='menu',statistics=null,statisticsRevision=-1,statisticsRenderedRevision=-1,dayTransition=null,shoppingRoom=null,shoppingError='';
 let shoppingChoices={},shoppingChecked=new Set();
 let menuHintsRequest=null;
-const proposalPanels=new Set();
+const proposalPanels=new Set(),closedProposalPanels=new Set();
 let menuProposalsError='';
 const navigation=$('#navigation');
 
@@ -160,6 +160,10 @@ function otherCourseProposals(mealId,course){
   const meal=statistics?.meals.find(meal=>meal.id===mealId);
   return meal?votingDishes({...meal,families:meal.families.filter(family=>family.id!==state.family.id)},course):[];
 }
+function proposalsOpen(mealId,course){
+  const key=`${mealId}:${course}`;
+  return proposalPanels.has(key)||!closedProposalPanels.has(key)&&otherCourseProposals(mealId,course).length>0;
+}
 function proposalHeading(course){return {breakfast:'Otras propuestas de desayuno',aperitivos:'Otras propuestas de aperitivos',primero:'Otras propuestas de primero',segundo:'Otras propuestas de segundo',postre:'Otras propuestas de postre',maridajes:'Otras propuestas de maridajes'}[course];}
 function courseProposalsContent(course,mealId){
   if(!statistics||statisticsRevision<revision)return menuProposalsError
@@ -171,13 +175,13 @@ function courseProposalsContent(course,mealId){
     <a class="proposal-all" href="#voting-dishes" data-do="statistics" data-meal="${mealId}" data-course="${course}">Ver todos los platos para votar →</a>`;
 }
 function courseProposals(course,mealId){
-  const opened=proposalPanels.has(`${mealId}:${course}`);
+  const opened=proposalsOpen(mealId,course);
   return `<section class="course-proposals" id="proposals-${mealId}-${course}" data-meal="${mealId}" data-course="${course}" aria-labelledby="proposals-title-${mealId}-${course}" ${opened?'':'hidden'}><h3 id="proposals-title-${mealId}-${course}">${proposalHeading(course)}</h3><div class="course-proposals-content">${opened?courseProposalsContent(course,mealId):''}</div></section>`;
 }
 function updateCourseProposals(focused=null){
   focused??=document.activeElement?.closest?.('.course-proposals')&&document.activeElement.dataset?.do==='vote'?{...document.activeElement.dataset}:null;
   for(const panel of document.querySelectorAll('.course-proposals')){
-    const {meal,course}=panel.dataset,opened=proposalPanels.has(`${meal}:${course}`);
+    const {meal,course}=panel.dataset,opened=proposalsOpen(meal,course);
     panel.hidden=!opened;
     const toggle=panel.closest('.dish-course').querySelector('[data-do="course-proposals"]');
     toggle.setAttribute('aria-expanded',String(opened));
@@ -194,10 +198,10 @@ function toggleCourseProposals(target){
   const section=target.closest('.dish-course'),mealId=target.closest('#meal-form')?.dataset.meal;
   if(!section||!mealId)return;
   const key=`${mealId}:${section.dataset.course}`;
-  if(proposalPanels.has(key))proposalPanels.delete(key);else proposalPanels.add(key);
+  if(proposalsOpen(mealId,section.dataset.course)){proposalPanels.delete(key);closedProposalPanels.add(key);}else{proposalPanels.add(key);closedProposalPanels.delete(key);}
   updateCourseProposals();void loadMenuHints();
 }
-function dishList(course,items,mealId){items=items.filter(item=>!item.excluded);return `<div class="field dish-course" data-course="${course}"><div class="course-heading"><span class="course-label" id="course-${course}">${COURSES[course]}</span><button type="button" class="course-proposals-toggle" data-do="course-proposals" aria-expanded="${proposalPanels.has(`${mealId}:${course}`)}" aria-controls="proposals-${mealId}-${course}">${proposalPanels.has(`${mealId}:${course}`)?'Ocultar propuestas':'Ver otras propuestas'}</button></div><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row" data-item="${item.id}"><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="${coursePlaceholder(course)}">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul><div class="dish-empty-slot">${emptyCourseHint(course,mealId,items)}</div><button type="button" class="add-dish" data-do="add-dish">${course==='maridajes'?'+ Añadir maridaje':'+ Añadir plato'}</button></div>${courseProposals(course,mealId)}</div>`;}
+function dishList(course,items,mealId){items=items.filter(item=>!item.excluded);return `<div class="field dish-course" data-course="${course}"><div class="course-heading"><span class="course-label" id="course-${course}">${course==='aperitivos'?'Tus aperitivos':COURSES[course]}</span><button type="button" class="course-proposals-toggle" data-do="course-proposals" aria-expanded="${proposalsOpen(mealId,course)}" aria-controls="proposals-${mealId}-${course}">${proposalsOpen(mealId,course)?'Ocultar propuestas':'Ver otras propuestas'}</button></div><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row" data-item="${item.id}"><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="${coursePlaceholder(course)}">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul><div class="dish-empty-slot">${emptyCourseHint(course,mealId,items)}</div><button type="button" class="add-dish" data-do="add-dish">${course==='maridajes'?'+ Añadir maridaje':'+ Añadir plato'}</button></div>${courseProposals(course,mealId)}</div>`;}
 function mealForm(meal){
   const draft=drafts.get(meal.id),fields=draft?.fields??meal.fields,items=draft?.items??meal.items,courses=coursesForMeal(meal);
   const filled=courses.some(course=>(items?.[course]??[]).some(item=>!item.excluded&&item.text.trim()));
@@ -358,7 +362,7 @@ function editDish(target,operation){
 function showModal(title,content){$('#modal-content').innerHTML=`<div class="modal-head"><h2 id="modal-title">${esc(title)}</h2>${button('×','close','icon-btn','aria-label="Cerrar"')}</div><div class="modal-body">${content}</div>`;if(!modal.open)modal.showModal();}
 function closeModal(){modal.close();}
 function profile(){profileVersion=state.family.version;const f=state.family;showModal('Nuestra familia',`<form id="profile-form"><label class="field"><span>Nombre de la familia</span><input name="name" readonly maxlength="50" value="${esc(f.name)}"></label><div class="field-row"><label class="field"><span>Adultos</span><input type="number" min="0" max="50" name="adults" required value="${f.adults}"></label><label class="field"><span>Niños</span><input type="number" min="0" max="50" name="children" required value="${f.children}"></label></div><label class="field"><span>Alergias, intolerancias o preferencias</span><textarea name="notes" maxlength="1000" rows="3">${esc(f.notes)}</textarea></label>${errorNode}<div class="modal-actions"><button class="btn" type="submit">Guardar familia</button></div></form><div class="family-session">${button('Cerrar sesión','logout','text-btn')}</div>`);}
-function forgetSession(){statsGeneration++;proposalPanels.clear();menuProposalsError='';navigation?.close();shoppingRoom=null;shoppingChoices={};shoppingChecked=new Set();shoppingError='';tutorial.close({remember:false});access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;statisticsRenderedRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
+function forgetSession(){statsGeneration++;proposalPanels.clear();closedProposalPanels.clear();menuProposalsError='';navigation?.close();shoppingRoom=null;shoppingChoices={};shoppingChecked=new Set();shoppingError='';tutorial.close({remember:false});access=null;state=null;revision=-1;view='menu';statistics=null;statisticsRevision=-1;statisticsRenderedRevision=-1;drafts.clear();try{localStorage.removeItem(storage);}catch{}}
 async function logout(){if(busy)return;busy=true;try{await request('/api/logout',{});}catch{}finally{busy=false;forgetSession();history.replaceState(null,'',location.pathname+location.search);closeModal();render();toast('Sesión cerrada');}}
 document.addEventListener('input',event=>{
   const form=event.target.closest('#meal-form');if(!form)return;capture(form);

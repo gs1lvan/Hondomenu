@@ -62,13 +62,16 @@ test('El desplegable aparece también con un menú lleno y no pierde los platos,
   h.run("drafts.set('31-dinner',{dirty:true,items:{aperitivos:[{id:'own',text:'Paté casero',excluded:false}]},fields:{notes:'Pendiente'}})");
   const html=h.run("mealForm(state.meals.find(m=>m.id==='31-dinner'))");
   assert.match(html,/Ver otras propuestas/);assert.match(html,/Paté casero/);assert.match(html,/Pendiente/);
+  assert.match(html,/id="course-aperitivos">Tus aperitivos<\/span>/);
   assert.ok(html.indexOf('class="course-proposals"')>html.indexOf('+ Añadir plato'));
-  await h.click(a.toggle);
+  h.run('updateCourseProposals()');
   assert.equal(a.node.hidden,false);assert.equal(a.toggle['aria-expanded'],'true');
   assert.equal(a.toggle.textContent,'Ocultar propuestas');assert.match(a.content.innerHTML,/Nachos/);
   assert.equal(b.node.hidden,true);
   await h.click(a.toggle);assert.equal(a.node.hidden,true);
   await h.click(b.toggle);assert.equal(b.node.hidden,false);assert.equal(a.node.hidden,true);
+  h.save('f3','31-dinner',{aperitivos:[item('new','Queso')]});
+  h.run('updateCourseProposals()');assert.equal(a.node.hidden,true);
   assert.equal(h.run("drafts.get('31-dinner').fields.notes"),'Pendiente');
   assert.equal(h.app.innerHTML,undefined);
 });
