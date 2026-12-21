@@ -45,7 +45,9 @@ test('Las otras propuestas respetan cada turno y apartado; excluyen filas propia
     assert.deepEqual(Array.from(rows,r=>r.item.votes),[2,1]);
     assert.ok(rows.every(r=>r.familyId!=='f1'));
     const html=h.run('courseProposalsContent(course,mealId)');
-    assert.doesNotMatch(html,/Solo mi familia|Tachado|Ejemplo|Familia [1-4]/);
+    assert.doesNotMatch(html,/Solo mi familia|Tachado|Ejemplo|Familia [14]/);
+    assert.match(html,/<small class="dish-attribution">Familia 2, Familia 3<\/small>/);
+    assert.match(html,/<span>Pan<\/span><small class="dish-attribution">Familia 2<\/small>/);
     assert.ok(html.includes(`data-meal="${meal.id}"`));assert.ok(html.includes(`data-course="${course}"`));
     h.save('f2',meal.id,{[course]:[]});h.save('f3',meal.id,{[course]:[]});
     assert.equal(h.run('otherCourseProposals(mealId,course).length'),0);
@@ -121,6 +123,7 @@ test('Un plato que también figura en el menú guardado conserva su apoyo autom�
   const rows=h.run("otherCourseProposals('31-dinner','aperitivos')");
   assert.equal(rows.length,1);assert.equal(rows[0].item.votes,2);assert.equal(rows[0].item.proposed,true);
   assert.match(h.run("courseProposalsContent('aperitivos','31-dinner')"),/disabled[^>]+aria-label="Tu menú ya apoya/);
+  assert.match(h.run("courseProposalsContent('aperitivos','31-dinner')"),/<span class="family-attribution-own">Familia 1<\/span>, Familia 2/);
 });
 
 test('El menú sin tachado conserva los platos activos y no reactiva los que ya estaban descartados',()=>{
@@ -144,4 +147,3 @@ test('El menú sin tachado conserva los platos activos y no reactiva los que ya 
   assert.equal(h.group.preferences.f1['31-dinner'].fields.notes,'Nota conservada');
   assert.doesNotMatch(JSON.stringify(model.statisticsSnapshot(h.group,{familyId:'f1'})),/Macedonia/);
 });
-

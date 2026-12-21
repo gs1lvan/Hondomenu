@@ -166,7 +166,7 @@ function courseProposalsContent(course,mealId){
     ?`<p role="alert">${menuProposalsError}</p>${button('Reintentar','retry-proposals','text-btn')}`
     :'<p role="status">Cargando las propuestas…</p>';
   const rows=otherCourseProposals(mealId,course);
-  return `${rows.length?rows.map(({item,familyId})=>`<div class="food-row proposal-row">${dishFoodIcon(item)}<span>${esc(item.text)}</span>${dishVoteButton(item,familyId,mealId,course)}</div>`).join(''):'<p>Todavía no hay propuestas de otras familias en este apartado.</p>'}
+  return `${rows.length?rows.map(({item,familyId})=>`<div class="food-row proposal-row">${dishFoodIcon(item)}<div><span>${esc(item.text)}</span>${dishAttribution(statistics.meals,mealId,course,item,state.family.id)}</div>${dishVoteButton(item,familyId,mealId,course)}</div>`).join(''):'<p>Todavía no hay propuestas de otras familias en este apartado.</p>'}
     ${rows.length?'<p class="proposal-help">Pulsa el corazón para apoyar un plato.</p>':''}
     <a class="proposal-all" href="#voting-dishes" data-do="statistics" data-meal="${mealId}" data-course="${course}">Ver todos los platos para votar →</a>`;
 }
