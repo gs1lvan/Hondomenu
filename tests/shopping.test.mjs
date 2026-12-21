@@ -11,24 +11,24 @@ function vote(state,familyId,mealId,targetFamilyId,course,itemId='item-0'){
 }
 test('Los productos se agrupan por día a partir de los ganadores de todas las familias',()=>{
   const state=newGroup();
-  propose(state,'f1','31-lunch','primero',['Ensalada de tomate']);
-  propose(state,'f2','31-dinner','primero',['Ensalada de tomate y queso fresco']);
+  propose(state,'f1','1-lunch','primero',['Ensalada de tomate']);
+  propose(state,'f2','1-dinner','primero',['Ensalada de tomate y queso fresco']);
   propose(state,'f3','1-breakfast','breakfast',['Café y tostadas']);
-  vote(state,'f4','31-lunch','f1','primero');vote(state,'f4','31-dinner','f2','primero');vote(state,'f1','1-breakfast','f3','breakfast');
+  vote(state,'f4','1-lunch','f1','primero');vote(state,'f4','1-dinner','f2','primero');vote(state,'f1','1-breakfast','f3','breakfast');
   const days=shoppingDays(statisticsSnapshot(state,actor('f1')).meals,DAYS);
   assert.deepEqual(days.map(d=>d.id),['31','1','2','3']);
-  const tomatoes=days[0].products.filter(p=>p.name==='Tomates');assert.equal(tomatoes.length,1);assert.equal(tomatoes[0].dishes.length,2);
+  const tomatoes=days[1].products.filter(p=>p.name==='Tomates');assert.equal(tomatoes.length,1);assert.equal(tomatoes[0].dishes.length,2);
   assert.ok(days[1].products.some(p=>p.name==='Café'));assert.ok(days[1].products.some(p=>p.name==='Pan'));
   assert.equal(days[2].products.length,0);assert.equal(days[3].hasVotes,false);
 });
 test('Los empates no duplican la compra: se añade la opción elegida y las elecciones antiguas se ignoran',()=>{
-  const state=newGroup();propose(state,'f1','31-lunch','segundo',['Tortilla de patatas','Pollo al horno']);
-  vote(state,'f3','31-lunch','f1','segundo');vote(state,'f2','31-lunch','f1','segundo','item-1');
+  const state=newGroup();propose(state,'f1','31-dinner','segundo',['Tortilla de patatas','Pollo al horno']);
+  vote(state,'f3','31-dinner','f1','segundo');vote(state,'f2','31-dinner','f1','segundo','item-1');
   const meals=statisticsSnapshot(state,actor('f1')).meals;
   let day=shoppingDays(meals,DAYS)[0];assert.equal(day.ties.length,1);assert.equal(day.products.length,0);
-  day=shoppingDays(meals,DAYS,{'31-lunch:segundo':shoppingChoice('Tortilla de patatas')})[0];
+  day=shoppingDays(meals,DAYS,{'31-dinner:segundo':shoppingChoice('Tortilla de patatas')})[0];
   assert.ok(day.products.some(p=>p.name==='Huevos'));assert.ok(!day.products.some(p=>p.name==='Pollo'));assert.equal(day.ties[0].selected,true);
-  day=shoppingDays(meals,DAYS,{'31-lunch:segundo':'opcion que ya no existe'})[0];assert.equal(day.products.length,0);
+  day=shoppingDays(meals,DAYS,{'31-dinner:segundo':'opcion que ya no existe'})[0];assert.equal(day.products.length,0);
 });
 test('Las copias de un plato entre familias se normalizan y no se suman los votos compartidos',()=>{
   const meal={families:[{items:{aperitivos:[{text:'  QUÉSO  ',votes:2,excluded:false},{text:'Pan',votes:0,excluded:false}]}},{items:{aperitivos:[{text:'Queso',votes:2,excluded:false},{text:'Tomate',votes:9,excluded:true}]}}]};
@@ -43,9 +43,10 @@ test('Las recetas desconocidas quedan por concretar; se respetan exclusiones exp
   assert.equal(ingredientsForDish('Sopa de fideos con ingrediente secreto').needsReview,true);
 });
 test('La propuesta mantiene la compra al retirar el voto externo hasta que se borra',()=>{
-  const state=newGroup();propose(state,'f2','31-lunch','segundo',['Tortilla de patatas']);vote(state,'f1','31-lunch','f2','segundo');
+  const state=newGroup();propose(state,'f2','31-dinner','segundo',['Tortilla de patatas']);vote(state,'f1','31-dinner','f2','segundo');
   assert.ok(shoppingDays(statisticsSnapshot(state,actor('f1')).meals,DAYS)[0].products.length>0);
-  applyAction(state,{type:'voteDish',mealId:'31-lunch',targetFamilyId:'f2',course:'segundo',itemId:'item-0',voted:false},actor('f1'));
-  assert.ok(shoppingDays(statisticsSnapshot(state,actor('f1')).meals,DAYS)[0].products.length>0);propose(state,'f2','31-lunch','segundo',[]);
+  applyAction(state,{type:'voteDish',mealId:'31-dinner',targetFamilyId:'f2',course:'segundo',itemId:'item-0',voted:false},actor('f1'));
+  assert.ok(shoppingDays(statisticsSnapshot(state,actor('f1')).meals,DAYS)[0].products.length>0);propose(state,'f2','31-dinner','segundo',[]);
   assert.equal(shoppingDays(statisticsSnapshot(state,actor('f1')).meals,DAYS)[0].products.length,0);
 });
+

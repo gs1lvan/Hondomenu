@@ -5,19 +5,19 @@ import {newGroup,upgradeState,applyAction,statisticsSnapshot} from '../worker/mo
 import {database} from '../scripts/sqlite-adapter.mjs';
 const actor=id=>({familyId:id,admin:false});
 const item=(id,text,excluded=false)=>({id,text,excluded});
-const edit=(state,familyId,items,extra={})=>applyAction(state,{type:'setMeal',mealId:'31-lunch',expectedVersion:state.preferences[familyId]['31-lunch'].version,fields:{notes:'Nota privada del menú'},items:{aperitivos:items},...extra},actor(familyId));
-const vote=(state,familyId,targetFamilyId,itemId,voted=true)=>applyAction(state,{type:'voteDish',mealId:'31-lunch',course:'aperitivos',targetFamilyId,itemId,voted},actor(familyId));
+const edit=(state,familyId,items,extra={})=>applyAction(state,{type:'setMeal',mealId:'31-dinner',expectedVersion:state.preferences[familyId]['31-dinner'].version,fields:{notes:'Nota privada del menú'},items:{aperitivos:items},...extra},actor(familyId));
+const vote=(state,familyId,targetFamilyId,itemId,voted=true)=>applyAction(state,{type:'voteDish',mealId:'31-dinner',course:'aperitivos',targetFamilyId,itemId,voted},actor(familyId));
 const shared=(state,familyId='f1')=>statisticsSnapshot(state,actor(familyId)).meals[0];
 test('Los textos anteriores se convierten en listas sin borrar menús ni rellenar campos vaciados',()=>{
- const state=newGroup();state.preferences.f1['31-lunch']={fields:{aperitivos:'- Queso\n• Pan',primero:'',segundo:'',postre:'',notes:'Privado'},version:7,defaultsVersion:1};
- upgradeState(state);const saved=state.preferences.f1['31-lunch'];
+ const state=newGroup();state.preferences.f1['31-dinner']={fields:{aperitivos:'- Queso\n• Pan',primero:'',segundo:'',postre:'',notes:'Privado'},version:7,defaultsVersion:1};
+ upgradeState(state);const saved=state.preferences.f1['31-dinner'];
  assert.equal(saved.version,7);assert.equal(saved.fields.aperitivos,'- Queso\n• Pan');assert.deepEqual(saved.items.aperitivos.map(i=>i.text),['Queso','Pan']);assert.deepEqual(saved.items.primero,[]);
  const once=JSON.stringify(state);upgradeState(state);assert.equal(JSON.stringify(state),once);
 });
 test('Las listas guardan platos tachados y borrados; los campos antiguos permanecen compatibles',()=>{
  const state=newGroup();edit(state,'f1',[item('a','Queso'),item('b','Pan',true)]);
- assert.equal(state.preferences.f1['31-lunch'].fields.aperitivos,'Queso\nPan');assert.equal(state.preferences.f1['31-lunch'].items.aperitivos[1].excluded,true);
- edit(state,'f1',[item('b','Pan',false)]);assert.equal(state.preferences.f1['31-lunch'].fields.aperitivos,'Pan');assert.equal(state.preferences.f1['31-lunch'].items.aperitivos[0].excluded,false);
+ assert.equal(state.preferences.f1['31-dinner'].fields.aperitivos,'Queso\nPan');assert.equal(state.preferences.f1['31-dinner'].items.aperitivos[1].excluded,true);
+ edit(state,'f1',[item('b','Pan',false)]);assert.equal(state.preferences.f1['31-dinner'].fields.aperitivos,'Pan');assert.equal(state.preferences.f1['31-dinner'].items.aperitivos[0].excluded,false);
  assert.throws(()=>edit(state,'f1',[item('b','Pan')],{expectedVersion:0}),e=>e.status===409);
 });
 test('Cada familia cuenta una vez por plato aunque aparezca en varios menús; se puede votar varios y retirar el voto',()=>{
@@ -53,10 +53,10 @@ test('Estadística exige sesión, conserva votos simultáneos de dos familias y 
  const a=await(await call(DB,'/api/groups',{})).json(),path=`/api/groups/${a.roomId}`;
  const b=await(await call(DB,`${path}/access`,{familyId:'f2'},a.token)).json();
  assert.equal((await call(DB,`${path}/statistics`)).status,401);
- const saved=await call(DB,`${path}/actions`,{action:{type:'setMeal',mealId:'31-lunch',expectedVersion:0,fields:{aperitivos:'Cogollos'}}},a.token);
+ const saved=await call(DB,`${path}/actions`,{action:{type:'setMeal',mealId:'31-dinner',expectedVersion:0,fields:{aperitivos:'Cogollos'}}},a.token);
  assert.equal(saved.status,200);
  const stats=await(await call(DB,`${path}/statistics`,null,b.token)).json();const dish=stats.statistics.meals[0].families[0].items.aperitivos[0];
- const action={type:'voteDish',mealId:'31-lunch',course:'aperitivos',targetFamilyId:'f1',itemId:dish.id,voted:true};
+ const action={type:'voteDish',mealId:'31-dinner',course:'aperitivos',targetFamilyId:'f1',itemId:dish.id,voted:true};
  const responses=await Promise.all([call(DB,`${path}/actions`,{action},a.token),call(DB,`${path}/actions`,{action},b.token)]);assert.deepEqual(responses.map(r=>r.status),[200,200]);
  for(const token of [a.token,b.token]){const data=await(await call(DB,`${path}/statistics`,null,token)).json();assert.equal(data.statistics.meals[0].families[0].items.aperitivos[0].votes,2);assert.equal(data.statistics.meals[0].families[0].items.aperitivos[0].voted,true);}
  await call(DB,`${path}/actions`,{action:{...action,voted:false}},b.token);
@@ -74,9 +74,9 @@ test('Las propuestas guardadas y votos anteriores de la misma familia cuentan un
  vote(state,'f1','f1','a',false);assert.equal(dish().votes,2);
 });
 test('Guardar otro apartado no da votos a las sugerencias iniciales',()=>{
- const state=newGroup(),items=structuredClone(state.preferences.f1['31-lunch'].items);
+ const state=newGroup(),items=structuredClone(state.preferences.f1['31-dinner'].items);
  items.primero[0].text='Crema de puerros';
- applyAction(state,{type:'setMeal',mealId:'31-lunch',expectedVersion:0,fields:{},items},actor('f1'));
+ applyAction(state,{type:'setMeal',mealId:'31-dinner',expectedVersion:0,fields:{},items},actor('f1'));
  const menu=shared(state,'f1').families[0].items;
  assert.deepEqual(menu.aperitivos,[]);assert.equal(menu.primero[0].votes,1);
 });
@@ -155,14 +155,14 @@ const changeMeal=(mealId,name,expectedVersion=0)=>({mealId,expectedVersion,field
 const saveMenus=(s,...meals)=>applyAction(s,{type:'setMeals',meals},actor('f1'));
 const cast=(s,family,mealId,target='f1')=>applyAction(s,{type:'voteDish',mealId,targetFamilyId:target,course:'segundo',itemId:'plate',voted:true},actor(family));
 const menuAt=(s,id)=>statisticsSnapshot(s,actor('f3')).meals.find(m=>m.id===id);
-const moved=()=>{const s=newGroup();saveMenus(s,changeMeal('31-lunch','Pollo al horno'));cast(s,'f3','31-lunch');return s;};
+const moved=()=>{const s=newGroup();saveMenus(s,changeMeal('31-dinner','Pollo al horno'));cast(s,'f3','31-dinner');return s;};
 test('Cambiar día y turno en cualquier orden actualiza votos, gráfica y compra',async()=>{
  const {foodSections,DAYS}=await import('../worker/model.js');
  const {shoppingDays}=await import('../public/shopping.js');
  for(const reverse of [false,true]){
-   const s=moved(),changes=[changeMeal('31-lunch',null,1),changeMeal('2-dinner',' POLLO  al horno ')];
+   const s=moved(),changes=[changeMeal('31-dinner',null,1),changeMeal('2-dinner',' POLLO  al horno ')];
    saveMenus(s,...(reverse?changes.reverse():changes));
-   const src=menuAt(s,'31-lunch'),dst=menuAt(s,'2-dinner');
+   const src=menuAt(s,'31-dinner'),dst=menuAt(s,'2-dinner');
    assert.deepEqual(foodSections([src]),[]);
    assert.equal(foodSections([dst])[0].key,'dinner');
    const dish=dst.families[0].items.segundo[0];
@@ -173,7 +173,7 @@ test('Cambiar día y turno en cualquier orden actualiza votos, gráfica y compra
  }
 });
 test('Eliminar y volver a añadir en el siguiente guardado recupera los apoyos en la nueva fecha',()=>{
- const s=moved();saveMenus(s,changeMeal('31-lunch',null,1));
+ const s=moved();saveMenus(s,changeMeal('31-dinner',null,1));
  assert.equal(Object.keys(s.dishVotes).length,0);
  saveMenus(s,changeMeal('1-lunch','Pollo al horno'));
  assert.equal(menuAt(s,'1-lunch').families[0].items.segundo[0].votes,2);
@@ -182,24 +182,24 @@ test('El destino combina apoyos sin contar dos veces a la misma familia',()=>{
  const s=moved();
  applyAction(s,{type:'setMeal',...changeMeal('1-dinner','Pollo al horno')},actor('f2'));
  cast(s,'f3','1-dinner','f2');cast(s,'f4','1-dinner','f2');
- saveMenus(s,changeMeal('31-lunch',null,1),changeMeal('1-dinner','Pollo al horno'));
+ saveMenus(s,changeMeal('31-dinner',null,1),changeMeal('1-dinner','Pollo al horno'));
  assert.equal(menuAt(s,'1-dinner').families[0].items.segundo[0].votes,4);
  assert.equal(Object.values(s.dishVotes)[0].length,2);
 });
 test('Si queda otra propuesta en origen conserva sus votos y no los clona',()=>{
  const s=moved();
- applyAction(s,{type:'setMeal',...changeMeal('31-lunch','Pollo al horno')},actor('f2'));
- saveMenus(s,changeMeal('31-lunch',null,1),changeMeal('1-dinner','Pollo al horno'));
- assert.equal(menuAt(s,'31-lunch').families[1].items.segundo[0].votes,2);
+ applyAction(s,{type:'setMeal',...changeMeal('31-dinner','Pollo al horno')},actor('f2'));
+ saveMenus(s,changeMeal('31-dinner',null,1),changeMeal('1-dinner','Pollo al horno'));
+ assert.equal(menuAt(s,'31-dinner').families[1].items.segundo[0].votes,2);
  assert.equal(menuAt(s,'1-dinner').families[0].items.segundo[0].votes,1);
 });
 test('Un conflicto de versión cancela todo el traslado',()=>{
  const s=moved(),before=structuredClone(s);
- assert.throws(()=>saveMenus(s,changeMeal('31-lunch',null,1),changeMeal('2-dinner','Pollo al horno',3)),e=>e.status===409&&e.mealId==='2-dinner');
+ assert.throws(()=>saveMenus(s,changeMeal('31-dinner',null,1),changeMeal('2-dinner','Pollo al horno',3)),e=>e.status===409&&e.mealId==='2-dinner');
  assert.deepEqual(s,before);
 });
 
-test('La comida del 31 se recalcula sin ejemplos, platos tachados ni votos sueltos',async()=>{
+test('La cena del 31 se recalcula sin ejemplos, platos tachados ni votos sueltos',async()=>{
  const {votingDishes}=await import('../worker/model.js');
  const s=newGroup(),rows=()=>votingDishes(shared(s),'aperitivos');
  edit(s,'f1',[]);edit(s,'f2',[item('demo-test-aperitivos-0','Pan'),item('b','Queso',true)]);
@@ -208,7 +208,7 @@ test('La comida del 31 se recalcula sin ejemplos, platos tachados ni votos suelt
  assert.equal(rows()[0].item.votes,2);
  edit(s,'f3',[]);assert.deepEqual(rows(),[]);
  edit(s,'f3',[item('c','Hummus')]);
- assert.throws(()=>applyAction(s,{type:'voteDish',name:'Cogollos',mealId:'31-lunch',course:'aperitivos',targetFamilyId:'f3',itemId:'c',voted:true},actor('f1')),e=>e.status===409);
+ assert.throws(()=>applyAction(s,{type:'voteDish',name:'Cogollos',mealId:'31-dinner',course:'aperitivos',targetFamilyId:'f3',itemId:'c',voted:true},actor('f1')),e=>e.status===409);
 });
 test('Escalivada y macedonia conservan su propio icono frente a categorías generales',async()=>{
  const {foodIndex,foods}=await import('../worker/model.js');
@@ -224,7 +224,7 @@ test('Comida y cena dejan las bebidas al final aunque tengan más platos',async(
  const s=newGroup();
  for(const type of ['lunch','dinner']){
    const items={primero:[item('a','Pasta')],postre:[item('b','Café')],maridajes:[item('c','Agua'),item('d','Agua con gas'),item('e','Vino'),item('f','Cerveza'),item('g','Refrescos'),item('h','Kombucha')]};
-   applyAction(s,{type:'setMeal',mealId:'31-'+type,expectedVersion:0,fields:{},items},actor('f1'));
+   applyAction(s,{type:'setMeal',mealId:'1-'+type,expectedVersion:0,fields:{},items},actor('f1'));
  }
  const sections=foodSections(statisticsSnapshot(s,actor('f1')).meals);
  assert.deepEqual(sections.map(s=>s.key),['lunch','dinner']);
@@ -275,13 +275,13 @@ test('Postres separa los dulces y frutas del resto de cada turno antes de Bebida
  assert.equal(model.foodIndex('Medonia'),model.foodIndex('Macedonia'));
  for(const type of ['lunch','dinner']){
    const items={primero:[item('a','Queso manchego')],postre:[item('b','Queso con miel'),item('c','Macedonia'),item('d','Tarta de chocolate'),item('e','Flan')],maridajes:[item('f','Sidra')]};
-   applyAction(s,{type:'setMeal',mealId:'31-'+type,expectedVersion:0,fields:{},items},actor('f1'));
+   applyAction(s,{type:'setMeal',mealId:'1-'+type,expectedVersion:0,fields:{},items},actor('f1'));
  }
- const meals=statisticsSnapshot(s,actor('f1')).meals.filter(m=>m.day==='31');
+ const meals=statisticsSnapshot(s,actor('f1')).meals.filter(m=>m.day==='1');
  const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
  const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dishFoodIcon('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida',dinner:'Cena'},meals,esc:v=>v});
  assert.equal((html.match(/class="vote-btn stats-vote/g)||[]).length,12);
- assert.ok(html.includes('data-meal="31-lunch"')&&html.includes('data-meal="31-dinner"'));
+ assert.ok(html.includes('data-meal="1-lunch"')&&html.includes('data-meal="1-dinner"'));
  const sections=html.split('<section class="food-section">').slice(1);
  assert.equal(sections.length,2);
  for(const section of sections){
@@ -326,17 +326,18 @@ test('Los corazones de aperitivos iguales distinguen comida y cena y conservan l
  const model=await import('../worker/model.js');
  const s=newGroup();
  for(const type of ['lunch','dinner']){
-   applyAction(s,{type:'setMeal',mealId:'31-'+type,expectedVersion:0,fields:{},items:{aperitivos:[item('n','Nachos')]}},actor('f1'));
+   applyAction(s,{type:'setMeal',mealId:'1-'+type,expectedVersion:0,fields:{},items:{aperitivos:[item('n','Nachos')]}},actor('f1'));
  }
  const source=await (await import('node:fs/promises')).readFile('public/app.js','utf8');
- const render=()=>(statisticsSnapshot(s,actor('f2')).meals.filter(m=>m.day==='31'));
+ const render=()=>(statisticsSnapshot(s,actor('f2')).meals.filter(m=>m.day==='1'));
  const html=(await import('node:vm')).runInNewContext(source.slice(source.indexOf('function dishFoodIcon('),source.indexOf("document.addEventListener('change',async"))+';dailyFoods(meals)',{...model,supportIcon:'♡',day:'31',typeNames:{lunch:'Comida',dinner:'Cena'},meals:render(),esc:v=>v});
  const buttons=[...html.matchAll(/data-do="vote" data-meal="([^"]+)" data-name="Nachos" data-family="([^"]+)" data-course="([^"]+)" data-item="([^"]+)"/g)];
  assert.equal(buttons.length,2);
  assert.ok(!html.includes('data-food='));
- const [,mealId,targetFamilyId,course,itemId]=buttons.find(b=>b[1]==='31-dinner');
+ const [,mealId,targetFamilyId,course,itemId]=buttons.find(b=>b[1]==='1-dinner');
  for(const voted of [true,false]){
    applyAction(s,{type:'voteDish',mealId,targetFamilyId,course,itemId,voted},actor('f2'));
    assert.deepEqual(model.foodSections(render())[0].groups[0].entries.map(e=>e.item.votes),[1,voted?2:1]);
  }
 });
+

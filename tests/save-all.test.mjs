@@ -45,12 +45,12 @@ async function setup(){
     warned:()=>{let warned=false;handlers.get('beforeunload')({preventDefault(){warned=true;}});return warned;}};
 }
 
-test('Una pulsación guarda los nueve menús y sus notas, incluidos apartados vaciados',async()=>{
+test('Una pulsación guarda los ocho menús y sus notas, incluidos apartados vaciados',async()=>{
   const h=await setup();try{
     let form;for(const day of DAYS)for(const [type,name] of day.meals)if(name)form=h.edit(`${day.id}-${type}`,{clear:day.id==='3'});
     assert.equal(h.warned(),true);
     await h.submit(form);
-    const state=await h.read();assert.equal(h.requests.length,9);
+    const state=await h.read();assert.equal(h.requests.length,8);
     for(const meal of state.meals){
       assert.equal(meal.fields.notes,`Nota ${meal.id}`);
       if(meal.day==='3')assert.deepEqual(meal.items.breakfast,[]);
@@ -64,14 +64,14 @@ test('Una pulsación guarda los nueve menús y sus notas, incluidos apartados va
 
 test('Un fallo conserva los menús pendientes y reintentar no vuelve a enviar los ya guardados',async()=>{
   const h=await setup();try{
-    h.edit('31-lunch');h.edit('1-dinner');const form=h.edit('3-breakfast');h.fail('1-dinner');
+    h.edit('31-dinner');h.edit('1-dinner');const form=h.edit('3-breakfast');h.fail('1-dinner');
     await h.submit(form);
-    assert.equal((await h.read()).meals.find(m=>m.id==='31-lunch').fields.notes,'Nota 31-lunch');
+    assert.equal((await h.read()).meals.find(m=>m.id==='31-dinner').fields.notes,'Nota 31-dinner');
     assert.equal(JSON.stringify(h.pending()),JSON.stringify(['1-dinner','3-breakfast']));
     assert.match(h.nodes.get('#form-error').textContent,/Quedan menús sin guardar.*1 de enero · Cena/);
     assert.equal(h.messages.length,0);assert.equal(h.warned(),true);assert.equal(h.nodes.get('#app').inert,false);
     await h.submit(form);
-    assert.deepEqual(h.requests,['31-lunch','1-dinner','1-dinner','3-breakfast']);
+    assert.deepEqual(h.requests,['31-dinner','1-dinner','1-dinner','3-breakfast']);
     assert.equal(h.pending().length,0);assert.equal(h.warned(),false);
     assert.equal((await h.read()).meals.find(m=>m.id==='3-breakfast').fields.notes,'Nota 3-breakfast');
   }finally{h.DB.close();}
@@ -79,7 +79,7 @@ test('Un fallo conserva los menús pendientes y reintentar no vuelve a enviar lo
 
 test('Un conflicto en un menú oculto conserva el borrador y permite guardar los pendientes al reintentar',async()=>{
   const h=await setup();try{
-    h.edit('31-lunch');h.edit('1-dinner');const form=h.edit('3-breakfast');
+    h.edit('31-dinner');h.edit('1-dinner');const form=h.edit('3-breakfast');
     assert.equal((await h.conflict('1-dinner')).status,200);
     await h.submit(form);
     assert.match(h.nodes.get('#form-error').textContent,/Quedan menús sin guardar.*1 de enero · Cena/);
@@ -87,25 +87,25 @@ test('Un conflicto en un menú oculto conserva el borrador y permite guardar los
     await h.submit(form);
     assert.equal(h.pending().length,0);
     assert.equal((await h.read()).meals.find(m=>m.id==='1-dinner').fields.notes,'Nota 1-dinner');
-    assert.equal(h.requests.filter(id=>id==='31-lunch').length,1);
+    assert.equal(h.requests.filter(id=>id==='31-dinner').length,1);
   }finally{h.DB.close();}
 });
 
 test('Guardar todo envía un traslado en una sola revisión y descarta las estadísticas antiguas',async()=>{
  const h=await setup();try{
-   const first=h.edit('31-lunch');
+   const first=h.edit('31-dinner');
    await h.submit(first);
    const rev=runInContext('revision',h.context);
    h.edit('1-dinner');
-   runInContext("statistics={meals:[]};statisticsRevision=revision;drafts.get('1-dinner').items.segundo[0].text='Plato 31-lunch segundo'",h.context);
-   const source=h.edit('31-lunch',{clear:true});
+   runInContext("statistics={meals:[]};statisticsRevision=revision;drafts.get('1-dinner').items.segundo[0].text='Plato 31-dinner segundo'",h.context);
+   const source=h.edit('31-dinner',{clear:true});
    await h.submit(source);
    assert.equal(runInContext('revision',h.context),rev+1);
    assert.equal(runInContext('statistics',h.context),null);
    assert.equal(h.pending().length,0);
    const saved=await h.read();
-   assert.equal(saved.meals.find(m=>m.id==='1-dinner').items.segundo[0].text,'Plato 31-lunch segundo');
-   assert.equal(saved.meals.find(m=>m.id==='31-lunch').items.segundo.length,0);
+   assert.equal(saved.meals.find(m=>m.id==='1-dinner').items.segundo[0].text,'Plato 31-dinner segundo');
+   assert.equal(saved.meals.find(m=>m.id==='31-dinner').items.segundo.length,0);
  }finally{h.DB.close();}
 });
 
@@ -124,3 +124,4 @@ test('Cada apertura vacía la vista y descarta respuestas de una apertura anteri
   assert.equal(run('statistics.meals.length'),0);
  }finally{h.DB.close();}
 });
+

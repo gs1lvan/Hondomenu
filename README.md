@@ -24,10 +24,12 @@ La escena ocupa toda la pantalla, sin eslóganes ni botón «Saltar». «Entrar 
 
 | Fecha | Desayuno | Comida | Cena |
 | --- | --- | --- | --- |
-| 31 de diciembre | No corresponde | Comida de recepción | Cena de fin de año |
+| 31 de diciembre | No corresponde | Deshabilitada | Cena de fin de año |
 | 1 de enero | Desayuno del 1 de enero | Comida de primero de año | Cena de primero de año |
 | 2 de enero | Desayuno del 2 de enero | Comida del 2 de enero | Cena del 2 de enero |
 | 3 de enero | Desayuno de despedida | No corresponde | No corresponde |
+
+La comida del 31 de diciembre está deshabilitada: no se puede editar ni votar y queda fuera de la lista de la compra. Los menús anteriores de ese turno se conservan guardados.
 
 Comidas y cenas: aperitivos, primero, segundo, postre y maridajes. Maridajes empieza vacío y permite añadir las bebidas para acompañar el menú; no aparece en los desayunos. Desayunos: una lista de platos. Cada apartado tiene una lista editable: un plato por fila, añadir con el botón o con Intro, editar el nombre y borrar con ×. Se ha retirado el control de tachado; las propuestas que ya estaban descartadas no se muestran ni recuperan su voto automáticamente, y se pueden volver a añadir como un plato nuevo. Los apartados vacíos muestran una indicación para añadir los platos preferidos; pulsarla abre una fila editable. Los campos vaciados expresamente permanecen vacíos al volver a entrar. Cada familia puede cambiar sus platos y guardar su versión. Las elecciones anteriores y los campos vaciados expresamente se conservan.
 
@@ -86,3 +88,4 @@ Las pruebas cubren los cuatro accesos con una sola palabra, palabras incorrectas
 La lista reúne los platos con más apoyos de todas las familias, organizada del 31 de diciembre al 3 de enero. Los productos se agrupan por día e indican los platos para los que se usan. Los platos tachados y sin votos quedan fuera. Cuando hay empate en un apartado, hay que elegir una opción para incorporarla a la compra.
 
 Los ingredientes son orientativos, sin cantidades inventadas; las recetas desconocidas o incompletas se muestran en «Ingredientes por concretar». Se pueden marcar productos comprados. Las marcas y la selección de empates se recuerdan en este navegador para el grupo; no se comparten entre dispositivos. Los platos y votos proceden de la misma API de platos y votos y se actualizan automáticamente.
+

@@ -21,7 +21,7 @@ function setup(){
   const run=code=>runInContext(code,context);
   const snapshot=()=>run("state=familySnapshot(group,{familyId:'f1'});statistics=statisticsSnapshot(group,{familyId:'f1'});revision=statisticsRevision=1;access={token:'session',roomId:'room'}");
   snapshot();
-  function panel(meal='31-lunch',course='aperitivos'){
+  function panel(meal='31-dinner',course='aperitivos'){
     const form={dataset:{meal}},section={dataset:{course}},content={innerHTML:''};
     const toggle={dataset:{do:'course-proposals'},setAttribute(k,v){this[k]=v;},closest:s=>s==='.dish-course'?section:s==='#meal-form'?form:null};
     section.querySelector=()=>toggle;
@@ -54,11 +54,11 @@ test('Las otras propuestas respetan cada turno y apartado; excluyen filas propia
 });
 
 test('El desplegable aparece también con un menú lleno y no pierde los platos, las notas ni el estado de otros turnos',async()=>{
-  const h=setup(),a=h.panel(),b=h.panel('31-dinner');
-  h.save('f1','31-lunch',{aperitivos:[item('own','Paté')]});
-  h.save('f2','31-lunch',{aperitivos:[item('a','Nachos')]});
-  h.run("drafts.set('31-lunch',{dirty:true,items:{aperitivos:[{id:'own',text:'Paté casero',excluded:false}]},fields:{notes:'Pendiente'}})");
-  const html=h.run("mealForm(state.meals.find(m=>m.id==='31-lunch'))");
+  const h=setup(),a=h.panel(),b=h.panel('1-dinner');
+  h.save('f1','31-dinner',{aperitivos:[item('own','Paté')]});
+  h.save('f2','31-dinner',{aperitivos:[item('a','Nachos')]});
+  h.run("drafts.set('31-dinner',{dirty:true,items:{aperitivos:[{id:'own',text:'Paté casero',excluded:false}]},fields:{notes:'Pendiente'}})");
+  const html=h.run("mealForm(state.meals.find(m=>m.id==='31-dinner'))");
   assert.match(html,/Ver otras propuestas/);assert.match(html,/Paté casero/);assert.match(html,/Pendiente/);
   assert.ok(html.indexOf('class="course-proposals"')>html.indexOf('+ Añadir plato'));
   await h.click(a.toggle);
@@ -67,17 +67,17 @@ test('El desplegable aparece también con un menú lleno y no pierde los platos,
   assert.equal(b.node.hidden,true);
   await h.click(a.toggle);assert.equal(a.node.hidden,true);
   await h.click(b.toggle);assert.equal(b.node.hidden,false);assert.equal(a.node.hidden,true);
-  assert.equal(h.run("drafts.get('31-lunch').fields.notes"),'Pendiente');
+  assert.equal(h.run("drafts.get('31-dinner').fields.notes"),'Pendiente');
   assert.equal(h.app.innerHTML,undefined);
 });
 
 test('Cargar, fallar y reintentar actualiza solo las propuestas y mantiene abierto el apartado',async()=>{
   const h=setup(),p=h.panel();
-  h.run("statistics=null;proposalPanels.add('31-lunch:aperitivos');request=async()=>{throw new Error('Offline')};updateCourseProposals()");
+  h.run("statistics=null;proposalPanels.add('31-dinner:aperitivos');request=async()=>{throw new Error('Offline')};updateCourseProposals()");
   assert.match(p.content.innerHTML,/Cargando/);
   await h.run('loadMenuHints()');assert.match(p.content.innerHTML,/No se han podido cargar/);
   assert.match(p.content.innerHTML,/Reintentar/);assert.equal(p.node.hidden,false);
-  h.save('f2','31-lunch',{aperitivos:[item('a','Croquetas')]});
+  h.save('f2','31-dinner',{aperitivos:[item('a','Croquetas')]});
   h.context.data={statistics:model.statisticsSnapshot(h.group,{familyId:'f1'}),revision:2};
   h.run('statistics=null;request=async()=>data');
   await h.click({dataset:{do:'retry-proposals'},closest:()=>null});
@@ -94,22 +94,22 @@ test('Votar y retirar el voto usa la API real, conserva los borradores y compart
     };
     const owner=await call('/api/groups',{}),path=`/api/groups/${owner.roomId}`;
     const guest=await call(path+'/access',{familyId:'f2'},owner.token);
-    await call(path+'/actions',{action:{type:'setMeal',mealId:'31-lunch',expectedVersion:0,fields:{},items:{aperitivos:[item('a','Nachos')]}}},guest.token);
+    await call(path+'/actions',{action:{type:'setMeal',mealId:'31-dinner',expectedVersion:0,fields:{},items:{aperitivos:[item('a','Nachos')]}}},guest.token);
     h.context.owner={...await call(path,null,owner.token),roomId:owner.roomId,token:owner.token};
     h.context.shared=await call(path+'/statistics',null,owner.token);
     h.context.request=(url,body)=>call(url,body,owner.token);
-    h.run("access={roomId:owner.roomId,token:owner.token};accept(owner);statistics=shared.statistics;statisticsRevision=shared.revision;proposalPanels.add('31-lunch:aperitivos');drafts.set('31-lunch',{dirty:true,fields:{notes:'Sin guardar'},items:{aperitivos:[{id:'mine',text:'Idea pendiente',excluded:false}]}})");
+    h.run("access={roomId:owner.roomId,token:owner.token};accept(owner);statistics=shared.statistics;statisticsRevision=shared.revision;proposalPanels.add('31-dinner:aperitivos');drafts.set('31-dinner',{dirty:true,fields:{notes:'Sin guardar'},items:{aperitivos:[{id:'mine',text:'Idea pendiente',excluded:false}]}})");
     const p=h.panel();h.run('toast=message=>{throw new Error(message)}');
     for(const voted of [true,false]){
-      const target={dataset:{do:'vote',meal:'31-lunch',course:'aperitivos',family:'f2',item:'a',name:'Nachos'},getAttribute:()=>String(!voted),closest:s=>s==='.course-proposals'?p.node:null};
+      const target={dataset:{do:'vote',meal:'31-dinner',course:'aperitivos',family:'f2',item:'a',name:'Nachos'},getAttribute:()=>String(!voted),closest:s=>s==='.course-proposals'?p.node:null};
       await h.click(target);
       const shared=await call(path+'/statistics',null,guest.token);
       const actual=shared.statistics.meals[0].families[1].items.aperitivos[0];
       assert.equal(actual.votes,voted?2:1);
-      assert.equal(h.run("otherCourseProposals('31-lunch','aperitivos')[0].item.voted"),voted);
+      assert.equal(h.run("otherCourseProposals('31-dinner','aperitivos')[0].item.voted"),voted);
       assert.match(p.content.innerHTML,new RegExp(`aria-pressed="${voted}"`));
-      assert.equal(h.run("drafts.get('31-lunch').fields.notes"),'Sin guardar');
-      assert.equal(h.run("drafts.get('31-lunch').items.aperitivos[0].text"),'Idea pendiente');
+      assert.equal(h.run("drafts.get('31-dinner').fields.notes"),'Sin guardar');
+      assert.equal(h.run("drafts.get('31-dinner').items.aperitivos[0].text"),'Idea pendiente');
       assert.equal(h.run('view'),'menu');assert.equal(h.app.innerHTML,undefined);assert.equal(p.node.hidden,false);
     }
   }finally{DB.close();}
@@ -117,30 +117,31 @@ test('Votar y retirar el voto usa la API real, conserva los borradores y compart
 
 test('Un plato que también figura en el menú guardado conserva su apoyo automático sin duplicarlo',()=>{
   const h=setup();
-  for(const family of ['f1','f2'])h.save(family,'31-lunch',{aperitivos:[item('a','Nachos')]});
-  const rows=h.run("otherCourseProposals('31-lunch','aperitivos')");
+  for(const family of ['f1','f2'])h.save(family,'31-dinner',{aperitivos:[item('a','Nachos')]});
+  const rows=h.run("otherCourseProposals('31-dinner','aperitivos')");
   assert.equal(rows.length,1);assert.equal(rows[0].item.votes,2);assert.equal(rows[0].item.proposed,true);
-  assert.match(h.run("courseProposalsContent('aperitivos','31-lunch')"),/disabled[^>]+aria-label="Tu menú ya apoya/);
+  assert.match(h.run("courseProposalsContent('aperitivos','31-dinner')"),/disabled[^>]+aria-label="Tu menú ya apoya/);
 });
 
 test('El menú sin tachado conserva los platos activos y no reactiva los que ya estaban descartados',()=>{
   const h=setup();
-  h.save('f1','31-lunch',{postre:[item('active','Flan'),item('old','Macedonia',true)]});
+  h.save('f1','31-dinner',{postre:[item('active','Flan'),item('old','Macedonia',true)]});
   const before=JSON.stringify(h.group);
-  const html=h.run("mealForm(state.meals.find(meal=>meal.id==='31-lunch'))");
+  const html=h.run("mealForm(state.meals.find(meal=>meal.id==='31-dinner'))");
   assert.match(html,/Flan/);assert.match(html,/Borrar plato: Flan/);
   assert.doesNotMatch(html,/Macedonia|dish-toggle|toggle-dish|Tacha|class="dish-row excluded"/);
   assert.equal(JSON.stringify(h.group),before,'Mostrar el menú no modifica los platos guardados.');
-  const form={dataset:{meal:'31-lunch'},elements:{namedItem:()=>({value:'Nota conservada'})},querySelectorAll:()=>[
+  const form={dataset:{meal:'31-dinner'},elements:{namedItem:()=>({value:'Nota conservada'})},querySelectorAll:()=>[
     {dataset:{course:'postre'},querySelectorAll:()=>[{dataset:{item:'active'},querySelector:selector=>{
       assert.equal(selector,'.dish-text');return {value:'Flan casero'};
     }}]}
   ]};
   h.context.form=form;h.run('capture(form)');
-  const draft=h.run("drafts.get('31-lunch')");
+  const draft=h.run("drafts.get('31-dinner')");
   assert.equal(draft.items.postre.length,1);assert.equal(draft.items.postre[0].excluded,false);
-  model.applyAction(h.group,{type:'setMeal',mealId:'31-lunch',expectedVersion:draft.baseVersion,fields:draft.fields,items:JSON.parse(JSON.stringify(draft.items))},{familyId:'f1'});
-  assert.deepEqual(h.group.preferences.f1['31-lunch'].items.postre,[item('active','Flan casero')]);
-  assert.equal(h.group.preferences.f1['31-lunch'].fields.notes,'Nota conservada');
+  model.applyAction(h.group,{type:'setMeal',mealId:'31-dinner',expectedVersion:draft.baseVersion,fields:draft.fields,items:JSON.parse(JSON.stringify(draft.items))},{familyId:'f1'});
+  assert.deepEqual(h.group.preferences.f1['31-dinner'].items.postre,[item('active','Flan casero')]);
+  assert.equal(h.group.preferences.f1['31-dinner'].fields.notes,'Nota conservada');
   assert.doesNotMatch(JSON.stringify(model.statisticsSnapshot(h.group,{familyId:'f1'})),/Macedonia/);
 });
+

@@ -1,9 +1,11 @@
 export const DAYS = [
-  {id:'31',label:'31 de diciembre',number:'31',month:'Diciembre',meals:[['breakfast',null],['lunch','Comida de recepción'],['dinner','Cena de fin de año']]},
+  {id:'31',label:'31 de diciembre',number:'31',month:'Diciembre',meals:[['breakfast',null],['lunch',null],['dinner','Cena de fin de año']]},
   {id:'1',label:'1 de enero',number:'1',month:'Enero',meals:[['breakfast','Desayuno del 1 de enero'],['lunch','Comida de primero de año'],['dinner','Cena de primero de año']]},
   {id:'2',label:'2 de enero',number:'2',month:'Enero',meals:[['breakfast','Desayuno del 2 de enero'],['lunch','Comida del 2 de enero'],['dinner','Cena del 2 de enero']]},
   {id:'3',label:'3 de enero',number:'3',month:'Enero',meals:[['breakfast','Desayuno de despedida'],['lunch',null],['dinner',null]]},
 ];
+// Keep saved menus for disabled slots, but exclude them from current activity.
+export function isMealEnabled(meal){return DAYS.some(day=>day.meals.some(([type,name])=>name&&`${day.id}-${type}`===meal.id));}
 export const COURSES={breakfast:'¿Qué queréis desayunar?',aperitivos:'Aperitivos',primero:'Primero',segundo:'Segundo',postre:'Postre',maridajes:'Maridajes'};
 export const DEFAULT_MENUS={
   '31-lunch':{aperitivos:'Aceitunas y patatas fritas',primero:'Ensalada de tomate',segundo:'Tortilla de patatas y pan',postre:'Fruta de temporada',notes:''},
@@ -55,7 +57,7 @@ export function upgradeState(state){
 }
 export function familySnapshot(state,actor){
   const own=state.families.find(f=>f.id===actor.familyId);if(!own)fail('Acceso de familia no válido.',403);
-  return {schema:4,family:{...own},meals:state.meals.map(m=>({id:m.id,day:m.day,type:m.type,name:m.name,...state.preferences[own.id][m.id]})),...(actor.admin?{familyDirectory:state.families.map(({id,name})=>({id,name}))}:{})};
+  return {schema:4,family:{...own},meals:state.meals.filter(isMealEnabled).map(m=>({id:m.id,day:m.day,type:m.type,name:m.name,...state.preferences[own.id][m.id]})),...(actor.admin?{familyDirectory:state.families.map(({id,name})=>({id,name}))}:{})};
 }
 export function coursesForMeal(meal){return meal.type==='breakfast'?['breakfast']:['aperitivos','primero','segundo','postre','maridajes'];}
 export function itemsFromText(value,course){return String(value??'').split(/\r?\n/).map((value,index)=>({id:`legacy-${course}-${index}`,text:value.replace(/^\s*[-•]\s+/,'').trim(),excluded:false})).filter(item=>item.text);}
@@ -69,7 +71,7 @@ function isStarter(meal,course,item){
 }
 export function statisticsSnapshot(state,actor){
   if(!state.families.some(f=>f.id===actor.familyId))fail('Acceso de familia no válido.',403);
-  return {familyId:actor.familyId,meals:state.meals.map(meal=>({id:meal.id,day:meal.day,type:meal.type,name:meal.name,families:state.families.map(family=>({id:family.id,name:family.name,items:Object.fromEntries(coursesForMeal(meal).map(course=>[course,state.preferences[family.id][meal.id].items[course].filter(item=>!isStarter(meal,course,item)&&item.text.trim()).map(item=>{
+  return {familyId:actor.familyId,meals:state.meals.filter(isMealEnabled).map(meal=>({id:meal.id,day:meal.day,type:meal.type,name:meal.name,families:state.families.map(family=>({id:family.id,name:family.name,items:Object.fromEntries(coursesForMeal(meal).map(course=>[course,state.preferences[family.id][meal.id].items[course].filter(item=>!isStarter(meal,course,item)&&item.text.trim()).map(item=>{
     const key=dishVoteKey(meal.id,course,item.text);
     const proposers=item.excluded?[]:state.families.filter(f=>state.preferences[f.id][meal.id].items[course].some(i=>!i.excluded&&!isStarter(meal,course,i)&&dishVoteKey(meal.id,course,i.text)===key));
     const ids=new Set([...(state.dishVotes[key]??[]),...proposers.map(f=>f.id)]);
@@ -134,7 +136,7 @@ export function applyAction(state,a,actor){
   if(a.type==='classifyFood'){
     const name=normalizedDish(text(a.name));
     if(!name||!Number.isInteger(a.index)||a.index<0||a.index>=foods.length)fail('Revisa el alimento.');
-    if(!state.meals.some(m=>coursesForMeal(m).some(c=>state.preferences[own.id][m.id].items[c].some(i=>!i.excluded&&normalizedDish(i.text)===name&&!isStarter(m,c,i)))))fail('Solo puedes clasificar platos de tu menú.',403);
+    if(!state.meals.filter(isMealEnabled).some(m=>coursesForMeal(m).some(c=>state.preferences[own.id][m.id].items[c].some(i=>!i.excluded&&normalizedDish(i.text)===name&&!isStarter(m,c,i)))))fail('Solo puedes clasificar platos de tu menú.',403);
     state.foodLabels??={};
     const key='dish:'+name;
     if((resolvedFood(name,state.foodLabels[key]))!==a.previous)fail('La categoría ha cambiado. Vuelve a elegirla.',409);
@@ -142,7 +144,7 @@ export function applyAction(state,a,actor){
     return state;
   }
   if(a.type==='voteDish'){
-    const meal=state.meals.find(m=>m.id===a.mealId);
+    const meal=state.meals.find(m=>m.id===a.mealId&&isMealEnabled(m));
     if(!meal||!coursesForMeal(meal).includes(a.course))fail('Plato no encontrado.',404);
     const target=state.families.find(f=>f.id===a.targetFamilyId);
     const item=target&&state.preferences[target.id][meal.id].items[a.course].find(i=>i.id===a.itemId);
@@ -169,7 +171,7 @@ export function applyAction(state,a,actor){
   return state;
 }
 function writeMeal(state,a,own){
-  const meal=state.meals.find(m=>m.id===a.mealId);if(!meal)fail('Ese turno no corresponde a la estancia.',404);
+  const meal=state.meals.find(m=>m.id===a.mealId&&isMealEnabled(m));if(!meal)fail('Ese turno no corresponde a la estancia.',404);
   const saved=state.preferences[own.id][meal.id];
   if(a.expectedVersion!==saved.version)fail('Este menú ha cambiado en otro dispositivo de tu familia. Tus textos siguen en pantalla; revísalos y vuelve a guardar.',409);
   if(!a.fields||typeof a.fields!=='object'||Array.isArray(a.fields))fail('Revisa los apartados del menú.');
@@ -302,3 +304,4 @@ export function foodSections(meals){
    .map(key=>({key,groups:foodGroups(meals,key)}))
    .filter(section=>section.groups.length);
 }
+
