@@ -164,6 +164,10 @@ function proposalsOpen(mealId,course){
   const key=`${mealId}:${course}`;
   return proposalPanels.has(key)||!closedProposalPanels.has(key)&&otherCourseProposals(mealId,course).length>0;
 }
+function proposalToggleLabel(mealId,course){
+  if(statistics&&statisticsRevision>=revision&&!otherCourseProposals(mealId,course).length)return 'No hay propuestas';
+  return proposalsOpen(mealId,course)?'Ocultar propuestas':'Ver otras propuestas';
+}
 function proposalHeading(course){return {breakfast:'Otras propuestas de desayuno',aperitivos:'Otras propuestas de aperitivos',primero:'Otras propuestas de primero',segundo:'Otras propuestas de segundo',postre:'Otras propuestas de postre',maridajes:'Otras propuestas de maridajes'}[course];}
 function courseProposalsContent(course,mealId){
   if(!statistics||statisticsRevision<revision)return menuProposalsError
@@ -185,7 +189,7 @@ function updateCourseProposals(focused=null){
     panel.hidden=!opened;
     const toggle=panel.closest('.dish-course').querySelector('[data-do="course-proposals"]');
     toggle.setAttribute('aria-expanded',String(opened));
-    toggle.textContent=opened?'Ocultar propuestas':'Ver otras propuestas';
+    toggle.textContent=proposalToggleLabel(meal,course);
     if(opened){
       const content=panel.querySelector('.course-proposals-content'),html=courseProposalsContent(course,meal);
       if(content.innerHTML!==html)content.innerHTML=html;
@@ -201,7 +205,7 @@ function toggleCourseProposals(target){
   if(proposalsOpen(mealId,section.dataset.course)){proposalPanels.delete(key);closedProposalPanels.add(key);}else{proposalPanels.add(key);closedProposalPanels.delete(key);}
   updateCourseProposals();void loadMenuHints();
 }
-function dishList(course,items,mealId){items=items.filter(item=>!item.excluded);return `<div class="field dish-course" data-course="${course}"><div class="course-heading"><span class="course-label" id="course-${course}">${course==='aperitivos'?'Tus aperitivos':COURSES[course]}</span><button type="button" class="course-proposals-toggle" data-do="course-proposals" aria-expanded="${proposalsOpen(mealId,course)}" aria-controls="proposals-${mealId}-${course}">${proposalsOpen(mealId,course)?'Ocultar propuestas':'Ver otras propuestas'}</button></div><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row" data-item="${item.id}"><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="${coursePlaceholder(course)}">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul><div class="dish-empty-slot">${emptyCourseHint(course,mealId,items)}</div><button type="button" class="add-dish" data-do="add-dish">${course==='maridajes'?'+ Añadir maridaje':'+ Añadir plato'}</button></div>${courseProposals(course,mealId)}</div>`;}
+function dishList(course,items,mealId){items=items.filter(item=>!item.excluded);return `<div class="field dish-course" data-course="${course}"><div class="course-heading"><span class="course-label" id="course-${course}">${course==='aperitivos'?'Tus aperitivos':COURSES[course]}</span><button type="button" class="course-proposals-toggle" data-do="course-proposals" aria-expanded="${proposalsOpen(mealId,course)}" aria-controls="proposals-${mealId}-${course}">${proposalToggleLabel(mealId,course)}</button></div><div class="dish-editor"><ul class="dish-list" aria-labelledby="course-${course}">${items.map(item=>`<li class="dish-row" data-item="${item.id}"><textarea class="dish-text" rows="1" maxlength="2000" aria-label="${COURSES[course]}: plato" placeholder="${coursePlaceholder(course)}">${esc(item.text)}</textarea><button type="button" class="dish-delete" data-do="delete-dish" aria-label="Borrar plato: ${esc(item.text)}">×</button></li>`).join('')}</ul><div class="dish-empty-slot">${emptyCourseHint(course,mealId,items)}</div><button type="button" class="add-dish" data-do="add-dish">${course==='maridajes'?'+ Añadir maridaje':'+ Añadir plato'}</button></div>${courseProposals(course,mealId)}</div>`;}
 function mealForm(meal){
   const draft=drafts.get(meal.id),fields=draft?.fields??meal.fields,items=draft?.items??meal.items,courses=coursesForMeal(meal);
   const filled=courses.some(course=>(items?.[course]??[]).some(item=>!item.excluded&&item.text.trim()));
