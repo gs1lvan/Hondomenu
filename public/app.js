@@ -274,7 +274,7 @@ function dailyFoods(meals,expanded=false){
       const [,color]=foods[id];
       const title=dessert&&!rows[index-1]?.dessert?'Postres':drink&&!rows[index-1]?.drink?'Bebidas':'';
       const context=key==='aperitivos'?typeNames[type]:course==='primero'||course==='segundo'?COURSES[course]:'';
-      return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<article class="food-row" data-meal="${mealId}" data-course="${course}" tabindex="-1">
+      return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<article class="food-row" data-meal="${mealId}" data-course="${course}" data-own-family="${!!item.proposed}" tabindex="-1">
         ${dishFoodIcon(item,id)}
         <div><span>${esc(item.text)}</span>${context?` <small>· ${context}</small>`:''}${dishAttribution(meals,mealId,course,item)}
         <span class="food-track" aria-hidden="true"><b style="width:${100*item.votes/max}%;background:${color}"></b></span></div>
