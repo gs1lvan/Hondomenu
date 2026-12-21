@@ -253,6 +253,11 @@ function dishVoteButton(item,familyId,mealId,course){
   return `<button type="button" class="vote-btn stats-vote ${item.voted?'voted':''}" ${item.proposed?'disabled':'data-do="vote"'} data-meal="${mealId}" data-name="${esc(item.text)}" data-family="${familyId}" data-course="${course}" data-item="${item.id}" aria-pressed="${item.voted}" aria-label="${label} ${esc(item.text)} · ${typeNames[type]} · ${item.votes} ${item.votes===1?'apoyo':'apoyos'}">${supportIcon}<span aria-hidden="true">${item.votes}</span></button>`;
 }
 const summaryCourseNames={breakfast:'Desayunos',aperitivos:'Aperitivos',primero:'Primeros',segundo:'Segundos',postre:'Postres',maridajes:'Maridajes'};
+function dishAttribution(meals,mealId,course,item){
+  const name=normalizedDish(item.text),meal=meals.find(meal=>meal.id===mealId);
+  const families=meal?.families.filter(family=>(family.items[course]??[]).some(candidate=>!candidate.excluded&&normalizedDish(candidate.text)===name)).map(family=>family.name)??[];
+  return families.length?`<small class="dish-attribution">${families.map(esc).join(', ')}</small>`:'';
+}
 function dailyFoods(meals,expanded=false){
   const sections=foodSections(meals);
   const max=Math.max(1,...sections.flatMap(s=>s.groups.flatMap(g=>g.entries.map(e=>e.item.votes))));
@@ -271,7 +276,7 @@ function dailyFoods(meals,expanded=false){
       const context=key==='aperitivos'?typeNames[type]:course==='primero'||course==='segundo'?COURSES[course]:'';
       return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<article class="food-row" data-meal="${mealId}" data-course="${course}" tabindex="-1">
         ${dishFoodIcon(item,id)}
-        <div><span>${esc(item.text)}</span>${context?` <small>· ${context}</small>`:''}
+        <div><span>${esc(item.text)}</span>${context?` <small>· ${context}</small>`:''}${dishAttribution(meals,mealId,course,item)}
         <span class="food-track" aria-hidden="true"><b style="width:${100*item.votes/max}%;background:${color}"></b></span></div>
         ${dishVoteButton(item,familyId,mealId,course)}
         ${item.proposed?`<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}><summary>Ingrediente · ${foods[id][0]}</summary><label>Ingrediente principal<select data-slot="${type}-${course}" data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>({name,i})).sort((a,b)=>a.name.localeCompare(b.name,'es',{sensitivity:'base'})).map(({name,i})=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label></details>`:''}
