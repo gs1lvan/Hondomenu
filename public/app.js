@@ -253,12 +253,12 @@ function dishVoteButton(item,familyId,mealId,course){
   return `<button type="button" class="vote-btn stats-vote ${item.voted?'voted':''}" ${item.proposed?'disabled':'data-do="vote"'} data-meal="${mealId}" data-name="${esc(item.text)}" data-family="${familyId}" data-course="${course}" data-item="${item.id}" aria-pressed="${item.voted}" aria-label="${label} ${esc(item.text)} · ${typeNames[type]} · ${item.votes} ${item.votes===1?'apoyo':'apoyos'}">${supportIcon}<span aria-hidden="true">${item.votes}</span></button>`;
 }
 const summaryCourseNames={breakfast:'Desayunos',aperitivos:'Aperitivos',primero:'Primeros',segundo:'Segundos',postre:'Postres',maridajes:'Maridajes'};
-function dishAttribution(meals,mealId,course,item){
+function dishAttribution(meals,mealId,course,item,ownFamilyId=null){
   const name=normalizedDish(item.text),meal=meals.find(meal=>meal.id===mealId);
-  const families=meal?.families.filter(family=>(family.items[course]??[]).some(candidate=>!candidate.excluded&&normalizedDish(candidate.text)===name)).map(family=>family.name)??[];
-  return families.length?`<small class="dish-attribution">${families.map(esc).join(', ')}</small>`:'';
+  const families=meal?.families.filter(family=>(family.items[course]??[]).some(candidate=>!candidate.excluded&&normalizedDish(candidate.text)===name))??[];
+  return families.length?`<small class="dish-attribution">${families.map(family=>family.id===ownFamilyId?`<span class="family-attribution-own">${esc(family.name)}</span>`:esc(family.name)).join(', ')}</small>`:'';
 }
-function dailyFoods(meals,expanded=false){
+function dailyFoods(meals,expanded=false,ownFamilyId=null){
   const sections=foodSections(meals);
   const max=Math.max(1,...sections.flatMap(s=>s.groups.flatMap(g=>g.entries.map(e=>e.item.votes))));
   const opened=expanded?[...document.querySelectorAll('.food-group[open]')].map(el=>el.dataset.index):[];
@@ -276,7 +276,7 @@ function dailyFoods(meals,expanded=false){
       const context=key==='aperitivos'?typeNames[type]:course==='primero'||course==='segundo'?COURSES[course]:'';
       return `${title?`<h4 class="food-subheading">${title}</h4>`:''}<article class="food-row" data-meal="${mealId}" data-course="${course}" data-own-family="${!!item.proposed}" tabindex="-1">
         ${dishFoodIcon(item,id)}
-        <div><span>${esc(item.text)}</span>${context?` <small>· ${context}</small>`:''}${dishAttribution(meals,mealId,course,item)}
+        <div><span>${esc(item.text)}</span>${context?` <small>· ${context}</small>`:''}${dishAttribution(meals,mealId,course,item,ownFamilyId)}
         <span class="food-track" aria-hidden="true"><b style="width:${100*item.votes/max}%;background:${color}"></b></span></div>
         ${dishVoteButton(item,familyId,mealId,course)}
         ${item.proposed?`<details class="food-group" data-index="${rowKey}" ${opened.includes(rowKey)?'open':''}><summary>Ingrediente · ${foods[id][0]}</summary><label>Ingrediente principal<select data-slot="${type}-${course}" data-food="${esc(item.text)}" data-previous="${id}">${foods.map(([name],i)=>({name,i})).sort((a,b)=>a.name.localeCompare(b.name,'es',{sensitivity:'base'})).map(({name,i})=>`<option value="${i}" ${i===id?'selected':''}>${name}</option>`).join('')}</select></label></details>`:''}
@@ -313,7 +313,7 @@ function renderStatistics(){
   const pending=meals?.some(m=>drafts.get(m.id)?.dirty);
   app.innerHTML=`${illustratedHeader()}<section class="statistics-heading">${button('Volver al menú','menu','text-btn')}<h1>Alimentos del día</h1></section>
     ${pending?'<p class="voting-hint">Tienes cambios sin guardar. Aquí se muestran los menús guardados.</p>':''}
-    ${meals?dailyFoods(meals,$('.daily-popular')?.dataset.day===day):statsError?`<p role="alert">${esc(statsError)}</p>${button('Reintentar','statistics')}`:'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>'}${statusFooter()}`;
+    ${meals?dailyFoods(meals,$('.daily-popular')?.dataset.day===day,state.family.id):statsError?`<p role="alert">${esc(statsError)}</p>${button('Reintentar','statistics')}`:'<p class="stats-loading" role="status">Cargando los menús de las familias…</p>'}${statusFooter()}`;
   sync();
 }
 function loadShoppingProgress(){
