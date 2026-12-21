@@ -82,7 +82,7 @@ function selectDay(next){
     const active=$('.date-tab.active'),idle=$(`[data-do="day"][data-day="${next}"]`);
     if(active&&idle){const color=node=>{const style=window.getComputedStyle(node);return {backgroundColor:style.backgroundColor,color:style.color};};colors={active:color(active),idle:color(idle)};}
   }
-  day=next;if(!selected.meals.some(([type,name])=>type===mealType&&name))mealType=selected.meals.find(([,name])=>name)[0];
+  day=next;mealType=selected.meals.find(([type,name])=>type==='lunch'&&name)?.[0]??selected.meals.find(([,name])=>name)[0];
   render();animateDayTransition(previous,direction,colors,previousDay);
 }
 let imageGesture=null;
